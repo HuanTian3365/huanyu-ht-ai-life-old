@@ -4,6 +4,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 
+// 和普通 React 项目完全一样的挂载方式。
+// StrictMode 在开发环境会把组件渲染两次、effect 也会执行两次（用于暴露副作用问题）。
+// 在 Electron 里要留意这一点：如果将来在 effect 里「注册 IPC 监听」，
+// 必须返回清理函数，否则开发环境会重复监听、导致一次操作触发两次。
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

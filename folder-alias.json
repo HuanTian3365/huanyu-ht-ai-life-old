@@ -4,5 +4,11 @@
     },
     "src/main": {
         "description": "应用端"
+    },
+    "src/core": {
+        "description": "Agent"
+    },
+    "src/preload": {
+        "description": "接口管理"
     }
 }
