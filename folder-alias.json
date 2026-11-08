@@ -1,0 +1,8 @@
+{
+    "src/renderer": {
+        "description": "界面端"
+    },
+    "src/main": {
+        "description": "应用端"
+    }
+}
