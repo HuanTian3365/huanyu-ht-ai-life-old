@@ -12,8 +12,8 @@ import { getRuntime } from './runtime'
 function createWindow(): void {
   // 创建一个 Chromium 窗口。窗口本身归主进程管理，里面的页面才是渲染进程。
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1080,
+    height: 610,
     // 先不显示窗口，等页面首帧渲染完成（ready-to-show）再显示，
     // 否则用户会先看到一块白屏、再看到界面，像闪了一下。
     show: false,

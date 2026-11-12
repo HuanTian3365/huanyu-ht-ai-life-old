@@ -1,9 +1,9 @@
 import { createHashRouter } from 'react-router'
 import App from '@renderer/App'
-import RootLayout from '@renderer/layouts/RootLayout'
-import ChatPage from '@renderer/pages/ChatPage'
+import RootLayout from '@renderer/layouts'
 import SettingPage from '@renderer/pages/SettingPage'
 import WelcomePage from '@renderer/pages/WelcomePage'
+import ChatIndex from '@renderer/pages/Chat'
 
 const routers = createHashRouter([
   {
@@ -14,7 +14,7 @@ const routers = createHashRouter([
         Component: RootLayout,
         children: [
           { index: true, element: <WelcomePage /> },
-          { path: 'chat', element: <ChatPage /> },
+          { path: 'chat', element: <ChatIndex /> },
           { path: 'setting', element: <SettingPage /> }
         ]
       }
