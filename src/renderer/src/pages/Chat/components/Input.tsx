@@ -84,7 +84,6 @@ export default function Input({ onSubmit }: Props): React.JSX.Element {
             onClick={() => {
               onSubmit(text)
               setText('')
-              window.api.ping()
             }}
             type="submit"
             variant="default"

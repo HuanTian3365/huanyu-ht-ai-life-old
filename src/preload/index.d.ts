@@ -1,8 +1,7 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
+import api from './mount'
 
-export interface Api {
-  ping: () => void
-}
+export type Api = typeof api
 
 declare global {
   interface Window {

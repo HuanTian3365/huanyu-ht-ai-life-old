@@ -7,7 +7,7 @@ export default function RootLayout(): React.JSX.Element {
     <SidebarProvider>
       <LayoutSidebar />
       <SidebarInset>
-        <div className="w-full h-full">
+        <div className="w-full h-screen">
           <Outlet />
         </div>
       </SidebarInset>

@@ -1,18 +1,26 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
+import 'dotenv/config'
 
 function createWindow(): void {
+  const displays = screen.getAllDisplays()
+  const target = displays[0] ?? screen.getPrimaryDisplay()
+
+  const x = target.bounds.x + 0
+  const y = target.bounds.y + 1200
   const mainWindow = new BrowserWindow({
     width: 1080,
     height: 610,
+    x,
+    y,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false
     }
   })

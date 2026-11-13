@@ -1,3 +1,8 @@
 export const IPC = {
-  ping: 'ping'
+  ping: 'ping',
+  agent: {
+    say: 'agent:say',
+    token: 'agent:token'
+  }
 } as const
+
