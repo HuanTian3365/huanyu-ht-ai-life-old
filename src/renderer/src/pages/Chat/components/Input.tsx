@@ -17,14 +17,25 @@ import {
 } from '@renderer/components/ui/input-group'
 import { useState } from 'react'
 
-export default function Input(): React.JSX.Element {
+interface Props {
+  onSubmit: (value: string) => void
+}
+
+export default function Input({ onSubmit }: Props): React.JSX.Element {
+  const [text, setText] = useState('')
   const [model, setModel] = useState('gpt-5')
   const [effort, setEffort] = useState('medium')
   return (
     <div>
       <InputGroup>
         {/* 输入框 */}
-        <InputGroupTextarea placeholder="Ask the agent to change your code..." />
+        <InputGroupTextarea
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value)
+          }}
+          placeholder="Ask the agent to change your code..."
+        />
         {/* 底部扩展 */}
         <InputGroupAddon align="block-end">
           {/* 模型选择 */}
@@ -68,7 +79,16 @@ export default function Input(): React.JSX.Element {
             </DropdownMenuContent>
           </DropdownMenu>
           {/* 发送按钮 */}
-          <InputGroupButton type="submit" variant="default" className="ml-auto">
+          <InputGroupButton
+            disabled={text.length === 0}
+            onClick={() => {
+              onSubmit(text)
+              setText('')
+            }}
+            type="submit"
+            variant="default"
+            className="ml-auto"
+          >
             <ArrowUpIcon />
           </InputGroupButton>
         </InputGroupAddon>
