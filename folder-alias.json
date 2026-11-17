@@ -1,29 +1,53 @@
 {
-    "src/renderer": {
-        "description": "界面端"
-    },
-    "src/main": {
-        "description": "应用端"
-    },
-    "src/core": {
-        "description": "Agent"
-    },
-    "src/preload": {
-        "description": "接口管理"
-    },
-    "src/core/db": {
-        "description": "数据库配置"
-    },
-    "src/core/db/data.ts": {
-        "description": "初始化数据"
-    },
-    "src/core/db/init.ts": {
-        "description": "建库方法"
-    },
-    "src/core/db/sql.ts": {
-        "description": "建库SQL"
-    },
-    "src/core/db/index.ts": {
-        "description": "对外方法"
-    }
+  "src/renderer": {
+    "description": "界面端"
+  },
+  "src/main": {
+    "description": "应用端"
+  },
+  "src/core": {
+    "description": "Agent"
+  },
+  "src/preload": {
+    "description": "接口管理"
+  },
+  "src/shared": {
+    "description": "跨层共享的类型与常量"
+  },
+  "src/shared/types": {
+    "description": "领域类型定义"
+  },
+  "src/shared/types/db.ts": {
+    "description": "数据库领域类型：Scope / Workspace / Conversation"
+  },
+  "src/core/db": {
+    "description": "数据库层：连接管理 + 建库 + 数据访问"
+  },
+  "src/core/db/index.ts": {
+    "description": "连接生命周期：openDb / getRepository / closeDb"
+  },
+  "src/core/db/init": {
+    "description": "建库：表结构 + 种子数据 + 迁移"
+  },
+  "src/core/db/init/migrate.ts": {
+    "description": "迁移入口：建表 + 补种子 + 写版本号"
+  },
+  "src/core/db/init/sql.ts": {
+    "description": "建库 SQL（DDL）与版本号"
+  },
+  "src/core/db/init/data.ts": {
+    "description": "初始化种子数据"
+  },
+  "src/core/db/service": {
+    "description": "数据访问层"
+  },
+  "src/core/db/service/types.ts": {
+    "description": "存储契约 DbRepository，只有方法签名、没有 SQL"
+  },
+  "src/core/db/service/impl": {
+    "description": "存储契约的具体实现"
+  },
+  "src/core/db/service/impl/sqliteRepository.ts": {
+    "description": "SQLite 实现，全项目唯一写 SQL 的地方"
+  }
 }

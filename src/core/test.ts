@@ -1,18 +1,17 @@
-import 'dotenv/config'
-import { say } from '.'
+import { openDb, getRepository, closeDb } from './db'
 
-/**
- * 控制台调试入口：pnpm test:core
- * 走 Node 原生类型剥离直接执行，不经过 electron-vite / Electron。
- */
-async function main(): Promise<void> {
-  const res = say('hello world')
-  for await (const chunk of res) {
-    console.log(chunk)
-  }
-}
+openDb(':memory:')
+const repository = getRepository()
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+console.log('scopes:', await repository.listScopes())
+const ws = await repository.createWorkspace('E:/Projects/Personal/ai-life-huanyu')
+console.log('workspace:', ws)
+console.log('重复登记:', await repository.createWorkspace('E:/Projects/Personal/ai-life-huanyu'))
+
+console.log('未分组1:', (await repository.createConversation(null)).sortIndex) // 0
+console.log('未分组2:', (await repository.createConversation(null)).sortIndex) // -1
+console.log('组内1:', (await repository.createConversation(ws.id)).sortIndex) // 0
+console.log('组内2:', (await repository.createConversation(ws.id)).sortIndex) // -1
+
+console.log('对话:', await repository.listConversations())
+closeDb()

@@ -50,6 +50,7 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
   // 初始化数据库
+  // TODO: 后期优化文件路径
   openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
   // 通过注册中心给ipc添加事件
   mount(ipcMain)
