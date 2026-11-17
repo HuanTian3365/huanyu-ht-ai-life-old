@@ -1,8 +1,8 @@
-import { say } from '../core'
 import { IPC } from '../shared/ipc'
 import { getRepository } from '../core/db'
 import { dialog } from 'electron'
 import type { NewMessageInput } from '../shared/types/messages'
+import { sendMessage } from '../core'
 
 // 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
 // 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
@@ -14,15 +14,16 @@ import type { NewMessageInput } from '../shared/types/messages'
 export default function mount(ipcMain: Electron.IpcMain): void {
   // 测试连通性
   ipcMain.on(IPC.ping, () => console.log('pong'))
-
-  // 发送对话
-  ipcMain.handle(IPC.agent.say, async (event, content: string) => {
-    const wc = event.sender
-    for await (const token of say(content)) {
-      if (wc.isDestroyed()) break
-      wc.send(IPC.agent.token, token)
+  /** ====================  Agent  ==================== */
+  // 发送对话（V0.1 非流式：等模型整段回复完才返回）
+  ipcMain.handle(IPC.agent.send, async (_event, conversationId: unknown, text: unknown) => {
+    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+      throw new Error('agent.send: conversationId 必须是非空字符串')
     }
-    return { ok: true }
+    if (typeof text !== 'string' || text.trim() === '') {
+      throw new Error('agent.send: text 必须是非空字符串')
+    }
+    return sendMessage(conversationId, text)
   })
 
   /** ====================  归属  ==================== */

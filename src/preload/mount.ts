@@ -5,15 +5,10 @@ import type { ChatMessage, NewMessageInput } from '../shared/types/messages'
 
 const api = {
   ping: () => ipcRenderer.send(IPC.ping),
-  say: (text: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.agent.say, text),
-  onToken: (cb: (token: string) => void) => {
-    const listener = (_e: unknown, token: string): void => cb(token)
-    ipcRenderer.on(IPC.agent.token, listener)
-    return (): void => {
-      ipcRenderer.removeListener(IPC.agent.token, listener)
-    }
+  agent: {
+    send: (conversationId: string, text: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.agent.send, conversationId, text)
   },
-
   scope: {
     list: (): Promise<Scope[]> => ipcRenderer.invoke(IPC.session.scope.list)
   },

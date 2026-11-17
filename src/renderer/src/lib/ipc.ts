@@ -20,7 +20,6 @@ export const sessionApi = {
 export const dialogApi = {
   pickDirectory: () => window.api.dialog.pickDirectory()
 }
-
 export const agentApi = {
-  say: (content: string) => window.api.say(content)
+  send: (conversationId: string, text: string) => window.api.agent.send(conversationId, text)
 }

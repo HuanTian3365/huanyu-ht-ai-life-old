@@ -3,8 +3,7 @@ export const IPC = {
   ping: 'ping',
   /** Agent */
   agent: {
-    say: 'agent:say',
-    token: 'agent:token'
+    send: 'agent:send'
   },
   /** 会话 */
   session: {

@@ -1,6 +1,6 @@
-import { sessionApi } from '@renderer/lib/ipc'
+import { sessionApi, agentApi } from '@renderer/lib/ipc'
 import type { ChatMessage } from '@shared/types/messages'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export interface UseChatResult {
   /** 当前对话的消息，按 seq 升序 */
@@ -19,6 +19,12 @@ export function useChat(conversationId: string | null): UseChatResult {
   const [isLoading, setIsLoading] = useState(true)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const currentIdRef = useRef(conversationId)
+
+  useEffect(() => {
+    currentIdRef.current = conversationId
+  }, [conversationId])
 
   useEffect(() => {
     // 每次 effect 执行都新建一份，各实例互不影响；cleanup 负责把旧实例标记为过期
@@ -60,16 +66,24 @@ export function useChat(conversationId: string | null): UseChatResult {
 
   async function send(text: string): Promise<void> {
     if (conversationId === null) return
+    const targetId = conversationId
+
     setIsSending(true)
     try {
-      const res = await sessionApi.appendMessage(conversationId, {
-        role: 'user',
-        content: [{ type: 'text', text }],
-        status: 'done'
-      })
+      // 这一步要等好几秒（非流式），期间用户可能切走
+      await agentApi.send(targetId, text)
+
+      // 切走了就别再拉数据了
+      if (currentIdRef.current !== targetId) return
+
+      // 重新拉一次：core 落了 user + assistant 两条
+      const res = await sessionApi.listMessages(targetId)
+
+      // 拉数据期间可能又切走了
+      if (currentIdRef.current !== targetId) return
+
+      setMessages(res)
       setError(null)
-      // 函数式更新：闭包里的 messages 可能是旧快照，连续发送会吞掉前一条
-      setMessages((prev) => [...prev, res])
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
