@@ -13,19 +13,17 @@ import {
 } from '@renderer/components/ui/message-scroller'
 import Input from './Input'
 import { useEffect, useState } from 'react'
-
-export interface ChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  time: string
-}
+import { Button } from '@renderer/components/ui/button'
+import { CopyIcon } from 'lucide-react'
+import { ChatMessage, ChatSendStatus } from '../type'
 
 export default function Content(): React.JSX.Element {
   // 消息列表
   const [message, setMessage] = useState<ChatMessage[]>([])
+  // 发送状态
+  const [sendStatus, setSendStatus] = useState<ChatSendStatus>('input')
 
-  // 监听消息
+  // 接收消息
   useEffect(() => {
     const off = window.api.onToken((token) => {
       const msg = message.slice(-1)[0]
@@ -39,12 +37,14 @@ export default function Content(): React.JSX.Element {
   async function handleSubmit(value: string): Promise<void> {
     setMessage([
       ...message,
+      // 用户消息
       {
         role: 'user',
         content: value,
         time: `${new Date().getHours()}:${new Date().getMinutes()}`,
         id: crypto.randomUUID()
       },
+      // 模型消息占位
       {
         role: 'assistant',
         content: '',
@@ -52,9 +52,18 @@ export default function Content(): React.JSX.Element {
         id: crypto.randomUUID()
       }
     ])
-
+    // 发送消息
     await window.api.say(value)
   }
+
+  function handleInterrupt(): void {
+    console.log('handleInterrupt')
+  }
+
+  function handleQueue(): void {
+    console.log('handleQueue')
+  }
+
   return (
     <MessageScrollerProvider>
       <MessageScroller>
@@ -87,22 +96,28 @@ export default function Content(): React.JSX.Element {
               >
                 {msg.role === 'user' ? (
                   <Message align="end">
-                    <MessageContent>
+                    <MessageContent className="gap-1">
                       <Bubble align="end" variant="muted">
                         <BubbleContent>{msg.content}</BubbleContent>
                       </Bubble>
-                      <MessageFooter className="px-0 pr-1">
+                      <MessageFooter className="px-0 flex gap-2 flex-row-reverse">
+                        <Button variant="ghost" size="icon" aria-label="Copy" title="Copy">
+                          <CopyIcon />
+                        </Button>
                         <div className="w-full">{msg.time}</div>
                       </MessageFooter>
                     </MessageContent>
                   </Message>
                 ) : (
                   <Message>
-                    <MessageContent>
+                    <MessageContent className="gap-1">
                       <Bubble variant="outline">
                         <BubbleContent>{msg.content}</BubbleContent>
                       </Bubble>
-                      <MessageFooter className="px-0">
+                      <MessageFooter className="px-0 flex gap-2">
+                        <Button variant="ghost" size="icon" aria-label="Copy" title="Copy">
+                          <CopyIcon />
+                        </Button>
                         <div className="w-full">{msg.time}</div>
                       </MessageFooter>
                     </MessageContent>
@@ -112,7 +127,12 @@ export default function Content(): React.JSX.Element {
             ))}
             <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
               <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
-              <Input onSubmit={handleSubmit} />
+              <Input
+                sendStatus={sendStatus}
+                onSend={handleSubmit}
+                onInterrupt={handleInterrupt}
+                onQueue={handleQueue}
+              />
             </div>
           </MessageScrollerContent>
         </MessageScrollerViewport>

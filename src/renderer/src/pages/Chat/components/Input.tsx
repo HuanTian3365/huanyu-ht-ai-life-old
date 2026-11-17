@@ -1,4 +1,4 @@
-import { ArrowUpIcon, ChevronDownIcon } from 'lucide-react'
+import { ArrowUpIcon, ChevronDownIcon, Square } from 'lucide-react'
 
 import {
   DropdownMenu,
@@ -16,15 +16,41 @@ import {
   InputGroupTextarea
 } from '@renderer/components/ui/input-group'
 import { useState } from 'react'
+import { Button } from '@renderer/components/ui/button'
+import { ChatSendStatus } from '../type'
 
 interface Props {
-  onSubmit: (value: string) => void
+  sendStatus: ChatSendStatus
+  onSend: (value: string) => void
+  onQueue: (value: string) => void
+  onInterrupt: () => void
 }
 
-export default function Input({ onSubmit }: Props): React.JSX.Element {
+/**
+ * TODO: 11-17: 发送按钮连击保护,防止快速点击
+ */
+export default function Input({
+  sendStatus,
+  onSend,
+  onQueue,
+  onInterrupt
+}: Props): React.JSX.Element {
   const [text, setText] = useState('')
   const [model, setModel] = useState('gpt-5')
   const [effort, setEffort] = useState('medium')
+
+  function handleAction(): void {
+    if (sendStatus === 'input') {
+      onSend(text) // 发送
+      setText('')
+    } else if (text.length > 0) {
+      onQueue(text) // 排队
+      setText('')
+    } else {
+      onInterrupt() // 中断
+    }
+  }
+
   return (
     <div>
       <InputGroup>
@@ -78,19 +104,19 @@ export default function Input({ onSubmit }: Props): React.JSX.Element {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* 发送按钮 */}
-          <InputGroupButton
-            disabled={text.length === 0}
-            onClick={() => {
-              onSubmit(text)
-              setText('')
-            }}
+          <Button
+            disabled={text.length === 0 && sendStatus === 'input'}
+            onClick={handleAction}
             type="submit"
             variant="default"
-            className="ml-auto"
+            className="ml-auto rounded-full"
           >
-            <ArrowUpIcon />
-          </InputGroupButton>
+            {sendStatus === 'input' || (sendStatus === 'send' && text.length > 0) ? (
+              <ArrowUpIcon />
+            ) : (
+              <Square />
+            )}
+          </Button>
         </InputGroupAddon>
       </InputGroup>
     </div>
