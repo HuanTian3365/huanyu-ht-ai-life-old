@@ -9,7 +9,7 @@ import type {
   MessageMetadata,
   NewMessageInput
 } from '../../../../shared/types/messages'
-import { parseBlocksFromText } from '../../../blocks'
+import { parseBlocksFromText } from '../../../message/blocks'
 
 /** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
 type Row = Record<string, unknown>

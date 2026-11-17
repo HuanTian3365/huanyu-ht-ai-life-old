@@ -1,53 +1,71 @@
 {
-  "src/renderer": {
-    "description": "界面端"
-  },
-  "src/main": {
-    "description": "应用端"
-  },
-  "src/core": {
-    "description": "Agent"
-  },
-  "src/preload": {
-    "description": "接口管理"
-  },
-  "src/shared": {
-    "description": "跨层共享"
-  },
-  "src/shared/types": {
-    "description": "领域类型"
-  },
-  "src/shared/types/db.ts": {
-    "description": "数据库类型"
-  },
-  "src/core/db": {
-    "description": "数据库层"
-  },
-  "src/core/db/index.ts": {
-    "description": "连接管理"
-  },
-  "src/core/db/init": {
-    "description": "建库"
-  },
-  "src/core/db/init/migrate.ts": {
-    "description": "迁移入口"
-  },
-  "src/core/db/init/sql.ts": {
-    "description": "建表SQL"
-  },
-  "src/core/db/init/data.ts": {
-    "description": "种子数据"
-  },
-  "src/core/db/service": {
-    "description": "数据访问"
-  },
-  "src/core/db/service/types.ts": {
-    "description": "存储契约"
-  },
-  "src/core/db/service/impl": {
-    "description": "具体实现"
-  },
-  "src/core/db/service/impl/sqliteRepository.ts": {
-    "description": "Sqlite实现"
-  }
+    "src/renderer": {
+        "description": "界面端"
+    },
+    "src/main": {
+        "description": "应用端"
+    },
+    "src/core": {
+        "description": "Agent"
+    },
+    "src/preload": {
+        "description": "接口管理"
+    },
+    "src/shared": {
+        "description": "跨层共享"
+    },
+    "src/shared/types": {
+        "description": "领域类型"
+    },
+    "src/shared/types/db.ts": {
+        "description": "数据库类型"
+    },
+    "src/core/db": {
+        "description": "数据库层"
+    },
+    "src/core/db/index.ts": {
+        "description": "连接管理"
+    },
+    "src/core/db/init": {
+        "description": "建库"
+    },
+    "src/core/db/init/migrate.ts": {
+        "description": "迁移入口"
+    },
+    "src/core/db/init/sql.ts": {
+        "description": "建表SQL"
+    },
+    "src/core/db/init/data.ts": {
+        "description": "默认数据"
+    },
+    "src/core/db/service": {
+        "description": "数据访问"
+    },
+    "src/core/db/service/types.ts": {
+        "description": "存储契约"
+    },
+    "src/core/db/service/impl": {
+        "description": "具体实现"
+    },
+    "src/core/db/service/impl/sqliteRepository.ts": {
+        "description": "Sqlite实现"
+    },
+    "src/core/agent/loop.ts": {
+        "description": "核心"
+    },
+    "src/core/agent/projection.ts": {
+        "description": "消息转换"
+    },
+    "src/core/llm/model.ts": {
+        "description": "初始化模型"
+    },
+    "src/core/message/blocks.ts": {
+        "description": "消息解析"
+    },
+    "src/shared/types/messages.ts": {
+        "description": "消息类型"
+    },
+    "src/core/llm/catalog.ts": {
+        "description": "模型校验"
+    }
 }

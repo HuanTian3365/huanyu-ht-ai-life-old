@@ -6,8 +6,8 @@
  * 与 core/test.ts 的区别：那个用 ':memory:'，这个改 data/workSpace.db。
  */
 import { join } from 'node:path'
-import { closeDb, getRepository, openDb } from './db'
-import type { NewMessageInput } from '../shared/types/messages'
+import { closeDb, getRepository, openDb } from '../db'
+import type { NewMessageInput } from '../../shared/types/messages'
 
 const db = openDb(join(process.cwd(), 'data', 'workSpace.db'))
 const repo = getRepository()

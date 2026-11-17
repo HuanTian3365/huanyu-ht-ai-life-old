@@ -6,10 +6,10 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
-import { toProviderMessages } from './agent/projection'
-import { buildContext } from './memory/build'
+import { toProviderMessages } from '../agent/projection'
+import { buildContext } from '../memory/build'
 import { AIMessage, ToolMessage } from 'langchain'
-import type { ChatMessage } from '../shared/types/messages'
+import type { ChatMessage } from '../../shared/types/messages'
 
 /** 打印一条通过的检查项 */
 function ok(name: string): void {

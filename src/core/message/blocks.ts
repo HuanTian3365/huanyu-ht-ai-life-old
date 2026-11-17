@@ -1,4 +1,4 @@
-import type { ContentBlock } from '../shared/types/messages'
+import type { ContentBlock } from '../../shared/types/messages'
 
 /**
  * 运行时认识的 block 类型集合。
