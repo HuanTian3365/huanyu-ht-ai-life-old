@@ -4,8 +4,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
-import { Command, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { NavLink } from 'react-router'
+import iconUrl from '@renderer/assets/icon.png'
 
 interface Props {
   onAddConversation: (workspaceId: string | null) => Promise<void>
@@ -18,11 +19,12 @@ export default function SidebarHeader({ onAddConversation }: Props): React.JSX.E
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" render={<NavLink to="/setting" end />}>
             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              <Command className="size-4" />
+              {/* <Command className="size-4" /> */}
+              <img className="size-full rounded-lg object-cover" src={iconUrl} alt="幻雨" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">幻雨</span>
-              <span className="truncate text-xs">一个AI的人生</span>
+              <span className="truncate text-xs">{'Ciallo～(∠・ω   < )⌒★'}</span>
             </div>
           </SidebarMenuButton>
         </SidebarMenuItem>

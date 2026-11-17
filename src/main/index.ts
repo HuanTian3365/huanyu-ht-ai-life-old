@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
-import { join } from 'path'
+import path, { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
@@ -15,6 +15,7 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1080,
     height: 610,
+    icon: path.join(__dirname, '../../resources/icon.png'),
     x,
     y,
     show: false,
