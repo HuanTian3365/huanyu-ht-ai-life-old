@@ -7,6 +7,7 @@ export const sessionApi = {
   listScopes: () => window.api.scope.list(),
   listWorkspaces: () => window.api.workspace.list(),
   createWorkspace: (path: string) => window.api.workspace.create(path),
+  setWorkspaceExpand: (id: string, open: boolean) => window.api.workspace.expand(id, open),
   listConversations: () => window.api.conversation.list(),
   createConversation: (workspaceId: string | null) => window.api.conversation.create(workspaceId)
 }
@@ -14,3 +15,5 @@ export const sessionApi = {
 export const dialogApi = {
   pickDirectory: () => window.api.dialog.pickDirectory()
 }
+
+export const utilApi = {}

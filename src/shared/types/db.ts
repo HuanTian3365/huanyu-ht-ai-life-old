@@ -18,7 +18,11 @@ export interface Workspace {
   /** 显示名，默认取目录最后一段，可改 */
   title: string
   /** 目录绝对路径，已经过 fs.realpath 规范化 */
-  path: string
+  path: string | null
+  /** 是否为默认分组 */
+  defaultFlag: boolean
+  /** 打开状态 */
+  openStatus: boolean
   /** 同级别内的分组显示顺序，升序，0 起 */
   sortIndex: number
   /** 创建时间，Unix 毫秒 */

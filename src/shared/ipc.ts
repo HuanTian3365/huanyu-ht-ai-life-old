@@ -15,7 +15,8 @@ export const IPC = {
     /** 工作区 */
     workspace: {
       list: 'session:workspace:list',
-      create: 'session:workspace:create'
+      create: 'session:workspace:create',
+      expand: 'session:workspace:expand'
     },
     /** 对话 */
     conversation: {

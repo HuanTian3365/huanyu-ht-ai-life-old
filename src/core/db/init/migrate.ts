@@ -25,7 +25,19 @@ export default function migrate(db: DatabaseSync): void {
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(id) DO NOTHING`
   )
-  for (const [id, label, sortIndex] of DEFAULT_SCOPE) {
-    insertScope.run(id, label, sortIndex, now, now)
+  for (const [id, label, addFlag] of DEFAULT_SCOPE) {
+    insertScope.run(id, label, addFlag, now, now)
+  }
+
+  // 初始化工作区
+  const insertVirtual = db.prepare(`
+  INSERT INTO hy_workspace
+    (id, scope_id, title, path, default_flag, open_status, sort_index, created_at, updated_at)
+  VALUES (?, ?, '未分组', NULL, 1, 1, 0, ?, ?)
+  ON CONFLICT (id) DO NOTHING
+`)
+
+  for (const [scopeId] of DEFAULT_SCOPE) {
+    insertVirtual.run(`${scopeId}:ungrouped`, scopeId, now, now)
   }
 }

@@ -36,6 +36,10 @@ export default function mount(ipcMain: Electron.IpcMain): void {
     return getRepository().createWorkspace(path)
   })
 
+  ipcMain.handle(IPC.session.workspace.expand, (_event, id: string, open: boolean) => {
+    return getRepository().setWorkspaceOpen(id, open)
+  })
+
   // 对话
   ipcMain.handle(IPC.session.conversation.list, () => getRepository().listConversations())
   ipcMain.handle(IPC.session.conversation.create, (_event, workspaceId: unknown) => {

@@ -2,11 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Scope, Workspace } from '@shared/types/db'
 import { dialogApi, sessionApi } from '@renderer/lib/ipc'
 
-/** 一个工作区下的对话分组；workspaceId 为 null 表示「未分组」 */
+/** 一个工作区下的对话分组；默认分组（未分组）也占一个位置 */
 export interface ConversationGroup {
+  /** 分组唯一标识，直接用工作区记录 id；默认分组为 '<scopeId>:ungrouped' */
   key: string
   title: string
+  /** 该分组对应的工作区 id；默认分组为 null（未分组对话的 workspace_id 就是 NULL） */
   workspaceId: string | null
+  /** 是否为默认分组（未分组）：不可删、不可改名、永远排在同级别最后 */
+  isDefault: boolean
+  /** 展开状态 */
+  isOpen: boolean
   conversations: Conversation[]
 }
 
@@ -22,6 +28,7 @@ export interface UseWorkspaceListResult {
   error: string | null
   addWorkspace: () => Promise<void>
   addConversation: (workspaceId: string | null) => Promise<void>
+  toggleWorkspaceOpen: (id: string, open: boolean) => Promise<void>
 }
 
 /**
@@ -31,7 +38,7 @@ export interface UseWorkspaceListResult {
 export function useSessionList(): UseWorkspaceListResult {
   /** 归属列表 */
   const [scopes, setScopes] = useState<Scope[]>([])
-  /** 工作区列表 */
+  /** 工作区列表（含默认分组记录） */
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   /** 对话列表 */
   const [conversations, setConversations] = useState<Conversation[]>([])
@@ -84,29 +91,57 @@ export function useSessionList(): UseWorkspaceListResult {
   )
 
   /**
+   * 切换工作区展开状态。
+   * 先翻本地 state 让界面立刻响应，再后台写库；写失败则翻回来并报错。
+   * 不走 refresh：折叠是高频操作，没必要重拉整个列表。
+   */
+  const toggleWorkspaceOpen = useCallback(async (id: string, open: boolean): Promise<void> => {
+    const flip = (target: boolean): void => {
+      setWorkspaces((prev) => prev.map((w) => (w.id === id ? { ...w, openStatus: target } : w)))
+    }
+
+    flip(open)
+    try {
+      await sessionApi.setWorkspaceExpand(id, open)
+      setError(null)
+    } catch (err) {
+      flip(!open)
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }, [])
+
+  /**
    * 树状结构
-   * 派生：按归属分区 → 区内按工作区分组 → 未分组垫底
+   * 派生：按归属分区 → 区内按工作区分组 → 默认分组（未分组）永远垫底
    */
   const sections = useMemo<ScopeSection[]>(() => {
     return scopes.map((scope) => {
+      // 普通工作区：顺序由 listWorkspaces 给出，这里不再排
       const groups: ConversationGroup[] = workspaces
-        .filter((workspace) => workspace.scopeId === scope.id)
+        .filter((workspace) => workspace.scopeId === scope.id && !workspace.defaultFlag)
         .map((workspace) => ({
           key: workspace.id,
           title: workspace.title,
           workspaceId: workspace.id,
+          isDefault: false,
+          isOpen: workspace.openStatus,
           conversations: conversations.filter((c) => c.workspaceId === workspace.id)
         }))
 
-      const ungrouped = conversations.filter(
-        (c) => c.workspaceId === null && c.scopeId === scope.id
+      // 默认分组（未分组）最后 push，所以永远排在同级别末尾
+      const virtual = workspaces.find(
+        (workspace) => workspace.scopeId === scope.id && workspace.defaultFlag
       )
-      if (ungrouped.length > 0) {
+      if (virtual !== undefined) {
         groups.push({
-          key: `${scope.id}:ungrouped`,
-          title: '未分组',
-          workspaceId: null,
-          conversations: ungrouped
+          key: virtual.id,
+          title: virtual.title,
+          workspaceId: null, // 未分组对话的 workspace_id 是 NULL，不指向这条记录
+          isDefault: true,
+          isOpen: virtual.openStatus,
+          conversations: conversations.filter(
+            (c) => c.workspaceId === null && c.scopeId === scope.id
+          )
         })
       }
 
@@ -119,6 +154,7 @@ export function useSessionList(): UseWorkspaceListResult {
     isLoading,
     error,
     addWorkspace,
-    addConversation
+    addConversation,
+    toggleWorkspaceOpen
   }
 }

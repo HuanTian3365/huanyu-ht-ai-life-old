@@ -11,6 +11,8 @@ export interface DbRepository {
   listWorkspaces(): Promise<Workspace[]>
   /** 登记目录为工作区。目录必须存在；同目录重复登记原样返回已有记录 */
   createWorkspace(path: string): Promise<Workspace>
+  /** 设置工作区展开状态 */
+  setWorkspaceOpen(id: string, open: boolean): Promise<void>
   /** 全部对话，按组内手动顺序返回 */
   listConversations(): Promise<Conversation[]>
   /** workspaceId 为 null 表示未分组 */

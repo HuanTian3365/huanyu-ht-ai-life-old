@@ -3,25 +3,29 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import SidebarSessionGroup from './SidebarSessionGroup'
 import { ScopeSection } from '@renderer/hooks/useSessionList'
+import SidebarSessionHeader from './SidebarSessionHeader'
 
 interface Props {
   sections: ScopeSection[]
   isLoading: boolean
   error: string | null
   onAddConversation: (workspaceId: string | null) => Promise<void>
+  onAddWorkspace: () => Promise<void>
+  onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
 
 export default function SidebarSession({
   sections,
   isLoading,
   error,
-  onAddConversation
+  onAddConversation,
+  onAddWorkspace,
+  onToggleOpen
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
@@ -30,7 +34,7 @@ export default function SidebarSession({
 
       {sections.map((section) => (
         <SidebarGroup key={section.scope.id}>
-          <SidebarGroupLabel>{section.scope.label}</SidebarGroupLabel>
+          <SidebarSessionHeader label={section.scope.label} onAddWorkspace={onAddWorkspace} />
           <SidebarGroupContent>
             <SidebarMenu>
               {section.groups.length === 0 && (
@@ -43,6 +47,7 @@ export default function SidebarSession({
                   key={group.key}
                   group={group}
                   onAddConversation={onAddConversation}
+                  onToggleOpen={onToggleOpen}
                 />
               ))}
             </SidebarMenu>

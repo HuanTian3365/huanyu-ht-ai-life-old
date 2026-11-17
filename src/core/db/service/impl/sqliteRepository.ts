@@ -22,7 +22,9 @@ function toWorkspace(row: Row): Workspace {
     id: row.id as string,
     scopeId: row.scope_id as Workspace['scopeId'],
     title: row.title as string,
-    path: row.path as string,
+    path: (row.path ?? null) as string | null,
+    defaultFlag: !!row.default_flag,
+    openStatus: !!row.open_status,
     sortIndex: row.sort_index as number,
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number
@@ -68,7 +70,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
     },
 
     async createWorkspace(inputPath) {
-      const real = await realpath(inputPath) // 目录不存在会在这里抛错，正好当校验
+      const real = await realpath(inputPath)
       if (!(await stat(real)).isDirectory()) throw new Error(`不是目录：${real}`)
 
       const existing = db.prepare('SELECT * FROM hy_workspace WHERE path = ?').get(real) as
@@ -76,22 +78,28 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       if (existing !== undefined) return toWorkspace(existing)
 
       const scopeId = 'admin'
+      // 只统计普通工作区，虚拟分组的 sort_index 不参与
       const { n: sortIndex } = db
         .prepare(
-          'SELECT COALESCE(MAX(sort_index), -1) + 1 AS n FROM hy_workspace WHERE scope_id = ?'
+          'SELECT COALESCE(MAX(sort_index), -1) + 1 AS n FROM hy_workspace WHERE scope_id = ? AND default_flag = 0'
         )
         .get(scopeId) as { n: number }
 
       const now = Date.now()
       const id = randomUUID()
-      const title = basename(real) || real // 根目录（E:\）的 basename 是空串，回落到完整路径
+      const title = basename(real) || real
 
       db.prepare(
-        `INSERT INTO hy_workspace(id, scope_id, title, path, sort_index, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO hy_workspace(id, scope_id, title, path, default_flag, open_status, sort_index, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 0, 1, ?, ?, ?)`
       ).run(id, scopeId, title, real, sortIndex, now, now)
 
-      return { id, scopeId, title, path: real, sortIndex, createdAt: now, updatedAt: now }
+      // 回查一次交给 toWorkspace，以后加字段不会再漏
+      return toWorkspace(db.prepare('SELECT * FROM hy_workspace WHERE id = ?').get(id) as Row)
+    },
+
+    async setWorkspaceOpen(id, open) {
+      db.prepare('UPDATE hy_workspace SET open_status = ? WHERE id = ?').run(open ? 1 : 0, id)
     },
 
     async listConversations() {

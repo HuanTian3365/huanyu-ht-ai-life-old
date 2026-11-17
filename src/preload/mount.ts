@@ -19,7 +19,9 @@ const api = {
   workspace: {
     list: (): Promise<Workspace[]> => ipcRenderer.invoke(IPC.session.workspace.list),
     create: (path: string): Promise<Workspace> =>
-      ipcRenderer.invoke(IPC.session.workspace.create, path)
+      ipcRenderer.invoke(IPC.session.workspace.create, path),
+    expand: (id: string, open: boolean): Promise<void> =>
+      ipcRenderer.invoke(IPC.session.workspace.expand, id, open)
   },
   conversation: {
     list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.session.conversation.list),
