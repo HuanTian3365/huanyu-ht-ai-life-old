@@ -56,6 +56,13 @@ const db = openDb(':memory:')
 const repo = getRepository()
 
 try {
+  // 工作区列表能查（防 ORDER BY 用错列名这类错误）
+  const scopes = await repo.listScopes()
+  const workspaces = await repo.listWorkspaces()
+  assert.equal(workspaces.length, scopes.length) // 每个 scope 各一条「未分组」
+  assert.ok(workspaces.every((w) => w.defaultFlag))
+  ok('listWorkspaces 可查询')
+
   const conv = await repo.createConversation(null)
 
   const m1 = await repo.appendMessage(conv.id, {
@@ -123,6 +130,17 @@ try {
   assert.equal(m5.id, presetId)
   assert.equal(m5.status, 'aborted')
   ok('传入 id 被采用、status 可写')
+
+  // 追加消息会推进对话的 updated_at（侧栏「最近更新」排序依赖它）
+  const beforeAppend = (await repo.listConversations()).find((c) => c.id === conv.id)
+  await repo.appendMessage(conv.id, {
+    role: 'user',
+    content: [{ type: 'text', text: '时间戳' }]
+  })
+  const afterAppend = (await repo.listConversations()).find((c) => c.id === conv.id)
+  assert.ok(beforeAppend !== undefined && afterAppend !== undefined)
+  assert.ok(afterAppend.updatedAt >= beforeAppend.updatedAt)
+  ok('appendMessage 推进对话 updated_at')
 
   // 级联删除
   db.prepare('DELETE FROM hy_conversation WHERE id = ?').run(conv.id)

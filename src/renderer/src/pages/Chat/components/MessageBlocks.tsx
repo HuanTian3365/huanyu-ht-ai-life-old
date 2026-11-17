@@ -1,3 +1,39 @@
-export default function MessageBlocks(): React.JSX.Element {
-  return <></>
+import type { ContentBlock } from '@shared/types/messages'
+import MessageBlockError from './MessageBlockError'
+import MessageBlockReasoning from './MessageBlockReasoning'
+import MessageBlockText from './MessageBlockText'
+import MessageBlockToolCall from './MessageBlockToolCall'
+import MessageBlockUnknown from './MessageBlockUnknown'
+import { Fragment } from 'react'
+
+interface Props {
+  blocks: ContentBlock[]
+}
+export default function MessageBlocks({ blocks }: Props): React.JSX.Element {
+  function renderBlock(block: ContentBlock): React.JSX.Element | null {
+    switch (block.type) {
+      case 'text':
+        return <MessageBlockText text={block.text} />
+      case 'reasoning':
+        return <MessageBlockReasoning text={block.text} />
+      case 'tool-call':
+        return <MessageBlockToolCall name={block.name} arg={block.arguments} />
+      case 'error':
+        return <MessageBlockError source={block.source} message={block.message} />
+      case 'unknown':
+        return <MessageBlockUnknown rawType={block.rawType} raw={block.raw} />
+      default:
+        return null
+    }
+  }
+
+  return (
+    blocks && (
+      <div className="flex flex-col gap-2">
+        {blocks.map((block, index) => (
+          <Fragment key={index}>{renderBlock(block)}</Fragment>
+        ))}
+      </div>
+    )
+  )
 }
