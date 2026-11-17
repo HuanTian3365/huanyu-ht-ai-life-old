@@ -15,7 +15,7 @@
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "devw": "electron-vite dev --watch",
-    "test": "tsx src/core/test.ts",
+    "test": "tsx src/core/test/tmp-check.ts",
     "build": "pnpm run typecheck && electron-vite build",
     "postinstall": "install-electron && electron-builder install-app-deps",
     "build:unpack": "pnpm run build && electron-builder --dir",

@@ -10,5 +10,20 @@
     },
     "src/preload": {
         "description": "接口管理"
+    },
+    "src/core/db": {
+        "description": "数据库配置"
+    },
+    "src/core/db/data.ts": {
+        "description": "初始化数据"
+    },
+    "src/core/db/init.ts": {
+        "description": "建库方法"
+    },
+    "src/core/db/sql.ts": {
+        "description": "建库SQL"
+    },
+    "src/core/db/index.ts": {
+        "description": "对外方法"
     }
 }

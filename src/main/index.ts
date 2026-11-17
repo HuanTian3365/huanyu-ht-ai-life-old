@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
+import { closeDb, openDb } from '../core/db'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -48,8 +49,11 @@ app.whenReady().then(() => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+  // 初始化数据库
+  openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
   // 通过注册中心给ipc添加事件
   mount(ipcMain)
+  // 创建窗口
   createWindow()
 
   app.on('activate', function () {
@@ -57,8 +61,15 @@ app.whenReady().then(() => {
   })
 })
 
+// 所有窗口关闭时退出应用
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+// 退出事件
+app.on('will-quit', () => {
+  // 关闭数据库
+  closeDb()
 })
