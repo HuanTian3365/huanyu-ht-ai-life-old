@@ -12,42 +12,42 @@
     "description": "接口管理"
   },
   "src/shared": {
-    "description": "跨层共享的类型与常量"
+    "description": "跨层共享"
   },
   "src/shared/types": {
-    "description": "领域类型定义"
+    "description": "领域类型"
   },
   "src/shared/types/db.ts": {
-    "description": "数据库领域类型：Scope / Workspace / Conversation"
+    "description": "数据库类型"
   },
   "src/core/db": {
-    "description": "数据库层：连接管理 + 建库 + 数据访问"
+    "description": "数据库层"
   },
   "src/core/db/index.ts": {
-    "description": "连接生命周期：openDb / getRepository / closeDb"
+    "description": "连接管理"
   },
   "src/core/db/init": {
-    "description": "建库：表结构 + 种子数据 + 迁移"
+    "description": "建库"
   },
   "src/core/db/init/migrate.ts": {
-    "description": "迁移入口：建表 + 补种子 + 写版本号"
+    "description": "迁移入口"
   },
   "src/core/db/init/sql.ts": {
-    "description": "建库 SQL（DDL）与版本号"
+    "description": "建表SQL"
   },
   "src/core/db/init/data.ts": {
-    "description": "初始化种子数据"
+    "description": "种子数据"
   },
   "src/core/db/service": {
-    "description": "数据访问层"
+    "description": "数据访问"
   },
   "src/core/db/service/types.ts": {
-    "description": "存储契约 DbRepository，只有方法签名、没有 SQL"
+    "description": "存储契约"
   },
   "src/core/db/service/impl": {
-    "description": "存储契约的具体实现"
+    "description": "具体实现"
   },
   "src/core/db/service/impl/sqliteRepository.ts": {
-    "description": "SQLite 实现，全项目唯一写 SQL 的地方"
+    "description": "Sqlite实现"
   }
 }

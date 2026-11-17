@@ -2,14 +2,14 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarFooter
+  SidebarFooter as SidebarFooterShell
 } from '@renderer/components/ui/sidebar'
 import { Settings } from 'lucide-react'
 import { NavLink } from 'react-router'
 
-export default function LayoutSidebarFooter(): React.JSX.Element {
+export default function SidebarFooter(): React.JSX.Element {
   return (
-    <SidebarFooter>
+    <SidebarFooterShell>
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton render={<NavLink to="/setting" end />}>
@@ -18,6 +18,6 @@ export default function LayoutSidebarFooter(): React.JSX.Element {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-    </SidebarFooter>
+    </SidebarFooterShell>
   )
 }

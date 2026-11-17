@@ -1,5 +1,5 @@
 import {
-  SidebarHeader,
+  SidebarHeader as SidebarHeaderShell,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem
@@ -7,9 +7,13 @@ import {
 import { Command, Plus } from 'lucide-react'
 import { NavLink } from 'react-router'
 
-export default function LayoutSidebarHeader(): React.JSX.Element {
+interface Props {
+  onAddConversation: (workspaceId: string | null) => Promise<void>
+}
+
+export default function SidebarHeader({ onAddConversation }: Props): React.JSX.Element {
   return (
-    <SidebarHeader>
+    <SidebarHeaderShell className="pb-0">
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" render={<NavLink to="/setting" end />}>
@@ -23,7 +27,10 @@ export default function LayoutSidebarHeader(): React.JSX.Element {
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
-          <SidebarMenuButton render={<NavLink to="/chat" end />}>
+          <SidebarMenuButton
+            className="bg-[#aaaaaa33] mt-4"
+            onClick={() => void onAddConversation(null)}
+          >
             <div className="w-full flex justify-center items-center gap-2">
               <Plus />
               <span className="group-data-[collapsible=icon]:hidden">新的对话</span>
@@ -31,6 +38,6 @@ export default function LayoutSidebarHeader(): React.JSX.Element {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-    </SidebarHeader>
+    </SidebarHeaderShell>
   )
 }

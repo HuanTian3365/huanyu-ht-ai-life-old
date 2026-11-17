@@ -14,7 +14,7 @@ const routers = createHashRouter([
         Component: RootLayout,
         children: [
           { index: true, element: <WelcomeIndex /> },
-          { path: 'chat', element: <ChatIndex /> },
+          { path: 'chat/:sessionId', element: <ChatIndex /> },
           { path: 'setting', element: <SettingIndex /> }
         ]
       }

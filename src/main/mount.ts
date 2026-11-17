@@ -1,5 +1,11 @@
 import { say } from '../core'
 import { IPC } from '../shared/ipc'
+import { getRepository } from '../core/db'
+import { dialog } from 'electron'
+
+// 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
+// 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
+// 主 → 渲染：            webContents.send   ↔  ipcRenderer.on
 
 /**
  * 事件注册中心
@@ -7,6 +13,7 @@ import { IPC } from '../shared/ipc'
 export default function mount(ipcMain: Electron.IpcMain): void {
   // 测试连通性
   ipcMain.on(IPC.ping, () => console.log('pong'))
+
   // 发送对话
   ipcMain.handle(IPC.agent.say, async (event, content: string) => {
     const wc = event.sender
@@ -16,7 +23,34 @@ export default function mount(ipcMain: Electron.IpcMain): void {
     }
     return { ok: true }
   })
+
+  // 归属
+  ipcMain.handle(IPC.session.scope.list, () => getRepository().listScopes())
+
+  // 工作区
+  ipcMain.handle(IPC.session.workspace.list, () => getRepository().listWorkspaces())
+  ipcMain.handle(IPC.session.workspace.create, (_event, path: unknown) => {
+    if (typeof path !== 'string' || path.trim() === '') {
+      throw new Error('workspace.create: path 必须是非空字符串')
+    }
+    return getRepository().createWorkspace(path)
+  })
+
+  // 对话
+  ipcMain.handle(IPC.session.conversation.list, () => getRepository().listConversations())
+  ipcMain.handle(IPC.session.conversation.create, (_event, workspaceId: unknown) => {
+    if (workspaceId !== null && typeof workspaceId !== 'string') {
+      throw new Error('conversation.create: workspaceId 必须是字符串或 null')
+    }
+    return getRepository().createConversation(workspaceId)
+  })
+
+  // 选目录
+  ipcMain.handle(IPC.dialog.pickDirectory, async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    return result.filePaths[0]
+  })
 }
-// 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
-// 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
-// 主 → 渲染：            webContents.send   ↔  ipcRenderer.on

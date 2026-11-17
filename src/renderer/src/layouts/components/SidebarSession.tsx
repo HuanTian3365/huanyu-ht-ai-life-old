@@ -1,0 +1,54 @@
+import * as React from 'react'
+import {
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuItem
+} from '@renderer/components/ui/sidebar'
+import SidebarSessionGroup from './SidebarSessionGroup'
+import { ScopeSection } from '@renderer/hooks/useSessionList'
+
+interface Props {
+  sections: ScopeSection[]
+  isLoading: boolean
+  error: string | null
+  onAddConversation: (workspaceId: string | null) => Promise<void>
+}
+
+export default function SidebarSession({
+  sections,
+  isLoading,
+  error,
+  onAddConversation
+}: Props): React.JSX.Element {
+  return (
+    <SidebarContent>
+      {isLoading && <p className="px-3 py-2 text-xs text-muted-foreground">加载中…</p>}
+      {error !== null && <p className="px-3 py-2 text-xs text-destructive">{error}</p>}
+
+      {sections.map((section) => (
+        <SidebarGroup key={section.scope.id}>
+          <SidebarGroupLabel>{section.scope.label}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {section.groups.length === 0 && (
+                <SidebarMenuItem>
+                  <span className="block px-2 py-1 text-xs text-muted-foreground">暂无工作区</span>
+                </SidebarMenuItem>
+              )}
+              {section.groups.map((group) => (
+                <SidebarSessionGroup
+                  key={group.key}
+                  group={group}
+                  onAddConversation={onAddConversation}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ))}
+    </SidebarContent>
+  )
+}

@@ -1,7 +1,31 @@
 export const IPC = {
+  /** 测试用 */
   ping: 'ping',
+  /** Agent */
   agent: {
     say: 'agent:say',
     token: 'agent:token'
+  },
+  /** 会话 */
+  session: {
+    /** 分区 */
+    scope: {
+      list: 'session:scope:list'
+    },
+    /** 工作区 */
+    workspace: {
+      list: 'session:workspace:list',
+      create: 'session:workspace:create'
+    },
+    /** 对话 */
+    conversation: {
+      list: 'session:conversation:list',
+      create: 'session:conversation:create'
+    }
+  },
+  /** 对话框 */
+  dialog: {
+    /** 选择目录 */
+    pickDirectory: 'dialog:pickDirectory'
   }
 } as const
