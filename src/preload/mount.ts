@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { Conversation, Scope, Workspace } from '../shared/types/db'
+import type { ChatMessage, NewMessageInput } from '../shared/types/messages'
 
 const api = {
   ping: () => ipcRenderer.send(IPC.ping),
@@ -26,7 +27,13 @@ const api = {
   conversation: {
     list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.session.conversation.list),
     create: (workspaceId: string | null): Promise<Conversation> =>
-      ipcRenderer.invoke(IPC.session.conversation.create, workspaceId)
+      ipcRenderer.invoke(IPC.session.conversation.create, workspaceId),
+    message: {
+      list: (conversationId: string): Promise<ChatMessage[]> =>
+        ipcRenderer.invoke(IPC.session.conversation.message.list, conversationId),
+      append: (conversationId: string, input: NewMessageInput): Promise<ChatMessage> =>
+        ipcRenderer.invoke(IPC.session.conversation.message.append, conversationId, input)
+    }
   },
   dialog: {
     pickDirectory: (): Promise<string | null> => ipcRenderer.invoke(IPC.dialog.pickDirectory)

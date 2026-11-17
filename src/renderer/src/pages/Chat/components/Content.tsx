@@ -11,15 +11,16 @@ import {
   MessageScroller,
   MessageScrollerItem
 } from '@renderer/components/ui/message-scroller'
-import Input from './Input'
 import { useEffect, useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
 import { CopyIcon } from 'lucide-react'
-import { ChatMessage, ChatSendStatus } from '../type'
+import { ChatSendStatus } from '../type'
+import { agentApi } from '@renderer/lib/ipc'
+import Composer from './Composer'
 
 export default function Content(): React.JSX.Element {
   // 消息列表
-  const [message, setMessage] = useState<ChatMessage[]>([])
+  const [message, setMessage] = useState<any[]>([])
   // 发送状态
   const [sendStatus, setSendStatus] = useState<ChatSendStatus>('input')
 
@@ -35,6 +36,7 @@ export default function Content(): React.JSX.Element {
 
   // 提交消息
   async function handleSubmit(value: string): Promise<void> {
+    setSendStatus('send')
     setMessage([
       ...message,
       // 用户消息
@@ -53,7 +55,13 @@ export default function Content(): React.JSX.Element {
       }
     ])
     // 发送消息
-    await window.api.say(value)
+    try {
+      await agentApi.say(value)
+    } catch (e) {
+      console.log(e)
+    } finally {
+      setSendStatus('input')
+    }
   }
 
   function handleInterrupt(): void {
@@ -127,7 +135,7 @@ export default function Content(): React.JSX.Element {
             ))}
             <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
               <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
-              <Input
+              <Composer
                 sendStatus={sendStatus}
                 onSend={handleSubmit}
                 onInterrupt={handleInterrupt}

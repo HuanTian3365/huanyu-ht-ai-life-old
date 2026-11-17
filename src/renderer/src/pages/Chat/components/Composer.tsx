@@ -29,7 +29,7 @@ interface Props {
 /**
  * TODO: 11-17: 发送按钮连击保护,防止快速点击
  */
-export default function Input({
+export default function Composer({
   sendStatus,
   onSend,
   onQueue,

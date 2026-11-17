@@ -21,7 +21,11 @@ export const IPC = {
     /** 对话 */
     conversation: {
       list: 'session:conversation:list',
-      create: 'session:conversation:create'
+      create: 'session:conversation:create',
+      message: {
+        list: 'session:conversation:message:list',
+        append: 'session:conversation:message:append'
+      }
     }
   },
   /** 对话框 */

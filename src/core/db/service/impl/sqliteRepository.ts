@@ -4,6 +4,12 @@ import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Conversation, Scope, Workspace } from '../../../../shared/types/db'
 import type { DbRepository } from '../types'
+import type {
+  ChatMessage,
+  MessageMetadata,
+  NewMessageInput
+} from '../../../../shared/types/messages'
+import { parseBlocksFromText } from '../../../blocks'
 
 /** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
 type Row = Record<string, unknown>
@@ -44,6 +50,22 @@ function toConversation(row: Row): Conversation {
   }
 }
 
+function toMessage(row: Row): ChatMessage {
+  return {
+    id: row.id as string,
+    conversationId: row.conversation_id as string,
+    seq: row.seq as number,
+    role: row.role as ChatMessage['role'],
+    content: parseBlocksFromText(row.content as string),
+    status: row.status as ChatMessage['status'],
+    toolCallId: (row.tool_call_id ?? null) as string | null,
+    metadata: (row.metadata
+      ? (JSON.parse(row.metadata as string) as MessageMetadata)
+      : null) as MessageMetadata | null,
+    createdAt: row.created_at as number
+  }
+}
+
 export function createSqliteRepository(db: DatabaseSync): DbRepository {
   /** 组内新对话的 sort_index：取当前最小值 -1，插到最前；空组为 0 */
   function nextConversationSortIndex(workspaceId: string | null): number {
@@ -57,11 +79,13 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
   }
 
   return {
+    /** ====================  归属  ==================== */
     async listScopes() {
       const rows = db.prepare('SELECT * FROM hy_scope ORDER BY sort_index ASC').all()
       return rows.map((r) => toScope(r as Row))
     },
 
+    /** ====================  工作区  ==================== */
     async listWorkspaces() {
       const rows = db
         .prepare('SELECT * FROM hy_workspace ORDER BY scope_id ASC, sort_index ASC')
@@ -102,6 +126,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       db.prepare('UPDATE hy_workspace SET open_status = ? WHERE id = ?').run(open ? 1 : 0, id)
     },
 
+    /** ====================  对话  ==================== */
     async listConversations() {
       const rows = db
         .prepare('SELECT * FROM hy_conversation ORDER BY workspace_id ASC, sort_index ASC')
@@ -130,6 +155,35 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       ).run(id, scopeId, workspaceId, title, sortIndex, now, now)
 
       return { id, scopeId, workspaceId, title, sortIndex, createdAt: now, updatedAt: now }
+    },
+    /** ====================  消息  ==================== */
+    async listMessages(conversationId: string) {
+      const rows = db
+        .prepare('SELECT * FROM hy_message WHERE conversation_id = ? ORDER BY seq ASC')
+        .all(conversationId)
+      return rows.map((r) => toMessage(r as Row))
+    },
+    async appendMessage(conversationId: string, input: NewMessageInput) {
+      const now = Date.now()
+      const id = input.id || randomUUID()
+      db.prepare(
+        `
+      INSERT INTO hy_message (id, conversation_id, seq, role, content, status, tool_call_id, metadata, created_at)
+      VALUES (?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM hy_message WHERE conversation_id = ?), ?, ?, ?, ?, ?, ?)
+      `
+      ).run(
+        id,
+        conversationId,
+        conversationId,
+        input.role,
+        JSON.stringify(input.content),
+        input.status ?? 'done',
+        input.toolCallId ?? null,
+        input.metadata == null ? null : JSON.stringify(input.metadata),
+        now
+      )
+      db.prepare('UPDATE hy_conversation SET updated_at = ? WHERE id = ?').run(now, conversationId)
+      return toMessage(db.prepare('SELECT * FROM hy_message WHERE id = ?').get(id) as Row)
     }
   }
 }

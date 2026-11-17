@@ -1,7 +1,7 @@
 import { TabsTrigger, Tabs, TabsList } from '@renderer/components/ui/tabs'
 import { useParams } from 'react-router'
 
-export default function Header(): React.JSX.Element {
+export default function ChatHeader(): React.JSX.Element {
   const params = useParams()
   return (
     <Tabs defaultValue="account">
