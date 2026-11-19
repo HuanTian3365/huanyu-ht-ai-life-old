@@ -3,6 +3,8 @@ import { getRepository } from '../core/db'
 import { dialog } from 'electron'
 import type { NewMessageInput } from '../shared/types/messages'
 import { sendMessage } from '../core'
+import { BrowserWindow } from 'electron'
+import type { AgentEvent } from '../shared/types/agents'
 
 // 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
 // 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
@@ -23,7 +25,7 @@ export default function mount(ipcMain: Electron.IpcMain): void {
     if (typeof text !== 'string' || text.trim() === '') {
       throw new Error('agent.send: text 必须是非空字符串')
     }
-    return sendMessage(conversationId, text)
+    return sendMessage(conversationId, text, broadcast)
   })
 
   /** ====================  归属  ==================== */
@@ -72,4 +74,15 @@ export default function mount(ipcMain: Electron.IpcMain): void {
     if (result.canceled || result.filePaths.length === 0) return null
     return result.filePaths[0]
   })
+}
+
+/**
+ * 把 core 推出来的事件转发给所有渲染进程。
+ * 用 getAllWindows() 而不是把窗口实例传进 mount()，
+ * 因为 main/index.ts 里 mount(ipcMain) 在 createWindow() 之前调用，那时还没有窗口。
+ */
+function broadcast(event: AgentEvent): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send(IPC.agent.event, event)
+  }
 }

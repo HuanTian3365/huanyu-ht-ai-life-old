@@ -3,6 +3,7 @@
  * 组件与 hook 一律通过这里访问主进程，不直接碰 window.api。
  */
 
+import type { AgentEvent } from '@shared/types/agents'
 import type { NewMessageInput } from '@shared/types/messages'
 
 export const sessionApi = {
@@ -21,5 +22,6 @@ export const dialogApi = {
   pickDirectory: () => window.api.dialog.pickDirectory()
 }
 export const agentApi = {
-  send: (conversationId: string, text: string) => window.api.agent.send(conversationId, text)
+  send: (conversationId: string, text: string) => window.api.agent.send(conversationId, text),
+  onEvent: (callback: (event: AgentEvent) => void) => window.api.agent.onEvent(callback)
 }

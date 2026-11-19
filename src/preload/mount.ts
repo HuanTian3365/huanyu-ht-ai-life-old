@@ -2,12 +2,22 @@ import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { Conversation, Scope, Workspace } from '../shared/types/db'
 import type { ChatMessage, NewMessageInput } from '../shared/types/messages'
+import type { AgentEvent } from '../shared/types/agents'
 
 const api = {
   ping: () => ipcRenderer.send(IPC.ping),
   agent: {
     send: (conversationId: string, text: string): Promise<void> =>
-      ipcRenderer.invoke(IPC.agent.send, conversationId, text)
+      ipcRenderer.invoke(IPC.agent.send, conversationId, text),
+    onEvent: (callback: (event: AgentEvent) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: AgentEvent): void => {
+        callback(payload)
+      }
+      ipcRenderer.on(IPC.agent.event, listener)
+      return (): void => {
+        ipcRenderer.removeListener(IPC.agent.event, listener)
+      }
+    }
   },
   scope: {
     list: (): Promise<Scope[]> => ipcRenderer.invoke(IPC.session.scope.list)

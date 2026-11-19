@@ -3,7 +3,12 @@ export const IPC = {
   ping: 'ping',
   /** Agent */
   agent: {
-    send: 'agent:send'
+    // 发送
+    send: 'agent:send',
+    // 中断
+    abort: 'agent:abort',
+    // 事件
+    event: 'agent:event'
   },
   /** 会话 */
   session: {

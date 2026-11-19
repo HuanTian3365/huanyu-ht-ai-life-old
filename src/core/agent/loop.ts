@@ -2,43 +2,80 @@ import { getRepository } from '../db'
 import { getModel } from '../llm/model'
 import { buildContext } from '../memory/build'
 import { toProviderMessages } from './projection'
+import type { AgentEvent } from '../../shared/types/agents'
+import { randomUUID } from 'node:crypto'
+import type { MessageUsage } from '../../shared/types/messages'
 
-export async function sendMessage(conversationId: string, text: string): Promise<void> {
+export async function sendMessage(
+  conversationId: string,
+  text: string,
+  emit: (event: AgentEvent) => void
+): Promise<void> {
   const repo = getRepository()
+  // 1.声明：assistantId
+  const assistantId = randomUUID()
 
-  // 1. 先落用户消息——必须 await，后面要读它
-  await repo.appendMessage(conversationId, {
+  // 2.落地用户消息,并且把消息回推给界面
+  const userMessage = await repo.appendMessage(conversationId, {
     role: 'user',
     content: [{ type: 'text', text }]
   })
+  emit({ type: 'user-message', conversationId, message: userMessage })
 
-  // 2. 每轮重读历史，不维护内存数组
+  // 3.声明开始模型调用
+  emit({ type: 'assistant-start', conversationId, messageId: assistantId })
+
+  // 4. 每轮重读历史，不维护内存数组
   const history = await repo.listMessages(conversationId)
   const messages = toProviderMessages(buildContext(history))
 
   try {
-    // 3. 调模型（V0.1 非流式、单轮、无工具）
     const model = await getModel()
-    const reply = await model.invoke(messages)
+    // 5. 流式调用模型
+    const stream = await model.stream(messages)
+    let reply = ''
+    let usage: MessageUsage | undefined
 
-    // 4. 落 assistant 消息
-    await repo.appendMessage(conversationId, {
+    // 6.遍历流式输出
+    for await (const chunk of stream) {
+      const delta = extractText(chunk.content)
+      // 空delta直接跳过
+      if (delta === '') continue
+      reply += delta
+      // 7.输出回推给界面
+      emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
+
+      // 8.获取用量
+      if (chunk.usage_metadata != null) {
+        usage = {
+          inputTokens: chunk.usage_metadata.input_tokens,
+          outputTokens: chunk.usage_metadata.output_tokens,
+          totalTokens: chunk.usage_metadata.total_tokens
+        }
+      }
+    }
+
+    // 9.落地模型输出
+    const assistantMessage = await repo.appendMessage(conversationId, {
+      id: assistantId,
       role: 'assistant',
-      content: [{ type: 'text', text: extractText(reply.content) }],
+      content: [{ type: 'text', text: reply }],
       metadata: {
         model: process.env.API_MODEL,
-        usage: reply.usage_metadata
-          ? {
-              inputTokens: reply.usage_metadata.input_tokens,
-              outputTokens: reply.usage_metadata.output_tokens,
-              totalTokens: reply.usage_metadata.total_tokens
-            }
-          : undefined
+        usage
       }
     })
+    // 10.结束模型调用
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      messageId: assistantId,
+      message: assistantMessage
+    })
   } catch (err) {
-    // 模型失败也要在库里留痕，否则界面上「发完就没了」
-    await repo.appendMessage(conversationId, {
+    // 模型失败也要在库里留痕
+    const errorMessage = await repo.appendMessage(conversationId, {
+      id: assistantId,
       role: 'assistant',
       status: 'error',
       content: [
@@ -49,6 +86,7 @@ export async function sendMessage(conversationId: string, text: string): Promise
         }
       ]
     })
+    emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: errorMessage })
     throw err
   }
 }

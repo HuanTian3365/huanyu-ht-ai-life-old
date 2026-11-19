@@ -22,7 +22,15 @@ try {
   const started = Date.now()
   let failed: unknown = null
   try {
-    await sendMessage(conv.id, prompt)
+    await sendMessage(conv.id, prompt, (event) => {
+      if (event.type === 'assistant-delta') {
+        // 不换行，让字一个一个连起来
+        process.stdout.write(event.text)
+      } else {
+        // 其他事件只打印类型，确认顺序
+        console.log(`\n[${event.type}]`)
+      }
+    })
   } catch (err) {
     failed = err
   }

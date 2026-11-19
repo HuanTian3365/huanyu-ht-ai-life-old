@@ -18,7 +18,7 @@
         "description": "领域类型"
     },
     "src/shared/types/db.ts": {
-        "description": "数据库类型"
+        "description": "数据库表类型"
     },
     "src/core/db": {
         "description": "数据库层"
@@ -67,5 +67,17 @@
     },
     "src/core/llm/catalog.ts": {
         "description": "模型校验"
+    },
+    "src/shared/types/agents.ts": {
+        "description": "loop状态"
+    },
+    "src/renderer/src/hooks/useSessionList.ts": {
+        "description": "会话列表"
+    },
+    "src/renderer/src/hooks/useTheme.ts": {
+        "description": "主题"
+    },
+    "src/renderer/src/hooks/useChat.ts": {
+        "description": "对话"
     }
 }

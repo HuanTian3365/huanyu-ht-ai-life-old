@@ -10,8 +10,21 @@ export interface UseChatResult {
   /** 发送中（Composer 用它切按钮形态） */
   isSending: boolean
   error: string | null
-  /** 发一条用户消息：落库 + 本地追加。V0.1 不调模型，B3 再接 */
+  /** 发一条用户消息，真正的回复通过 agent 事件推回来 */
   send: (text: string) => Promise<void>
+}
+
+/**
+ * 把增量文本拼到已有 content 上。
+ * 单独写一个函数而不是内联断言，是因为 content 可能是空数组，
+ * 直接 (content[0] as {text:string}).text 在空数组上会抛错。
+ */
+function appendDelta(content: ChatMessage['content'], delta: string): ChatMessage['content'] {
+  const first = content[0]
+  if (first !== undefined && first.type === 'text') {
+    return [{ type: 'text', text: first.text + delta }]
+  }
+  return [{ type: 'text', text: delta }]
 }
 
 export function useChat(conversationId: string | null): UseChatResult {
@@ -20,19 +33,22 @@ export function useChat(conversationId: string | null): UseChatResult {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  /** 记录当前对话，供异步回调判断「自己是否已经过期」 */
   const currentIdRef = useRef(conversationId)
 
   useEffect(() => {
     currentIdRef.current = conversationId
   }, [conversationId])
 
+  /** ============ 一、加载历史 ============ */
   useEffect(() => {
-    // 每次 effect 执行都新建一份，各实例互不影响；cleanup 负责把旧实例标记为过期
     let cancelled = false
 
     async function load(): Promise<void> {
-      // 先清空，避免切换对话时闪一下上一个对话的内容
       setMessages([])
+      // 切换对话时把发送态也清掉：上一个对话的流可能还在跑，
+      // 它的 finally 会因为 currentIdRef 不匹配而跳过，这里的重置就是兜底
+      setIsSending(false)
 
       if (conversationId == null) {
         setIsLoading(false)
@@ -44,7 +60,6 @@ export function useChat(conversationId: string | null): UseChatResult {
 
       try {
         const res = await sessionApi.listMessages(conversationId)
-        // 请求回来时这个 effect 可能已经过期（用户已切到别的对话），丢弃结果
         if (cancelled) return
         setMessages(res)
         setError(null)
@@ -52,7 +67,6 @@ export function useChat(conversationId: string | null): UseChatResult {
         if (cancelled) return
         setError(err instanceof Error ? err.message : String(err))
       } finally {
-        // 旧请求不该提前结束新对话的加载态
         if (!cancelled) setIsLoading(false)
       }
     }
@@ -64,30 +78,91 @@ export function useChat(conversationId: string | null): UseChatResult {
     }
   }, [conversationId])
 
+  /** ============ 二、订阅 agent 事件 ============ */
+  useEffect(() => {
+    // 挂载即订阅，不能等到 send 里才订阅：
+    // user-message 在 appendMessage 之后立刻推送，晚一步就漏了
+    const off = agentApi.onEvent((event) => {
+      // 不是当前对话的事件一律丢弃（另一个对话的流可能还在跑）
+      if (event.conversationId !== conversationId) return
+
+      switch (event.type) {
+        case 'user-message':
+          // 去重：切对话时 listMessages 可能已经拉到了这条，
+          // 事件晚到就会重复 append
+          setMessages((prev) =>
+            prev.some((m) => m.id === event.message.id) ? prev : [...prev, event.message]
+          )
+          break
+
+        case 'assistant-start':
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: event.messageId,
+              conversationId: event.conversationId,
+              // 占位消息还没落库，拿不到真 seq。
+              // 用最大值垫底，任何按 seq 排序的地方它都排最后；
+              // assistant-end 会用库里那条整条替换，seq 自动归位。
+              seq: Number.MAX_SAFE_INTEGER,
+              role: 'assistant',
+              content: [{ type: 'text', text: '' }],
+              status: 'done',
+              toolCallId: null,
+              metadata: null,
+              createdAt: Date.now()
+            }
+          ])
+          break
+
+        case 'assistant-delta':
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === event.messageId ? { ...m, content: appendDelta(m.content, event.text) } : m
+            )
+          )
+          break
+
+        case 'assistant-end':
+          setMessages((prev) => {
+            // 找到占位消息就整条替换成库里的真身（含真 seq / metadata）
+            const exists = prev.some((m) => m.id === event.messageId)
+            if (exists) {
+              return prev.map((m) => (m.id === event.messageId ? event.message : m))
+            }
+            // 找不到说明中途切走又切回来了，占位消息已经被 listMessages 覆盖掉。
+            // 直接追加，保证最终能看到这条消息。
+            return [...prev, event.message]
+          })
+          break
+
+        case 'title':
+          // 标题由 useSessionList 负责，这里不处理
+          break
+      }
+    })
+
+    // 返回的取消订阅函数直接交给 effect 的 cleanup
+    return off
+  }, [conversationId])
+
+  /** ============ 三、发送 ============ */
   async function send(text: string): Promise<void> {
     if (conversationId === null) return
     const targetId = conversationId
 
     setIsSending(true)
+    setError(null)
+
     try {
-      // 这一步要等好几秒（非流式），期间用户可能切走
+      // 流结束后才 resolve，中间过程全靠事件推
       await agentApi.send(targetId, text)
-
-      // 切走了就别再拉数据了
-      if (currentIdRef.current !== targetId) return
-
-      // 重新拉一次：core 落了 user + assistant 两条
-      const res = await sessionApi.listMessages(targetId)
-
-      // 拉数据期间可能又切走了
-      if (currentIdRef.current !== targetId) return
-
-      setMessages(res)
-      setError(null)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+    } catch {
+      // 错误已经通过 assistant-end 事件显示在气泡里了，
+      // 这里再弹一条横幅是重复的。catch 保留是为了吞掉 rejection。
     } finally {
-      setIsSending(false)
+      // 切走了就别动新对话的发送态
+      if (currentIdRef.current === targetId) setIsSending(false)
     }
   }
 
