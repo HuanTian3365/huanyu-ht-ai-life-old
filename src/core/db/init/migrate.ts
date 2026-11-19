@@ -4,6 +4,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { DDL, SCHEMA_VERSION } from './sql'
 import { DEFAULT_SCOPE } from './data'
 
+/**
+ * 数据库迁移
+ * 把数据库文件从旧版本升级到新版本
+ */
 export default function migrate(db: DatabaseSync): void {
   // 执行建表语句
   db.exec(DDL)

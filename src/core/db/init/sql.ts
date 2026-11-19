@@ -1,6 +1,9 @@
-// 当前DDL版本,修改SQL语句时，请务必更新此版本号
+/**
+ * 当前DDL版本
+ * 修改SQL语句时，请务必更新此版本号
+ */
 export const SCHEMA_VERSION = 5
-// 建表语句存放
+/** 建表语句 */
 export const DDL = `
 -- 元信息（schema 版本、以后的杂项开关）
 CREATE TABLE IF NOT EXISTS hy_meta

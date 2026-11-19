@@ -9,12 +9,19 @@
     }
   ],
   "compilerOptions": {
-    "baseUrl": ".",
     "paths": {
-      "@core": ["./src/core/index.ts"],
-      "@core/*": ["./src/core/*"],
-      "@renderer/*": ["./src/renderer/src/*"],
-      "@shared/*": ["./src/shared/*"]
+      "@core": [
+        "./src/core/index.ts"
+      ],
+      "@core/*": [
+        "./src/core/*"
+      ],
+      "@renderer/*": [
+        "./src/renderer/src/*"
+      ],
+      "@shared/*": [
+        "./src/shared/*"
+      ]
     }
   }
 }

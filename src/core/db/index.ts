@@ -12,8 +12,7 @@ let db: DatabaseSync | null = null
 let store: DbRepository | null = null
 
 /**
- * 打开数据库并确保结构就绪。
- * 由 main 在 app.whenReady() 之后调用一次；幂等，重复调用返回同一连接。
+ * 打开数据库并确保结构就绪
  */
 export function openDb(dbPath: string): DatabaseSync {
   if (db !== null) return db
@@ -30,7 +29,9 @@ export function openDb(dbPath: string): DatabaseSync {
   return db
 }
 
-/** 关闭连接。由 main 在 will-quit 时调用；幂等 */
+/**
+ * 关闭数据库
+ */
 export function closeDb(): void {
   if (db === null) return
   db.close()
@@ -38,7 +39,9 @@ export function closeDb(): void {
   store = null
 }
 
-/** 存储层入口。业务代码用这个，不要直接用 getDb() */
+/**
+ * 获取数据库操作实例
+ */
 export function getRepository(): DbRepository {
   if (store === null) throw new Error('数据库尚未初始化：请先在 main 中调用 openDb()')
   return store

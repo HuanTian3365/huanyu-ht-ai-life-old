@@ -5,23 +5,13 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { DbRepository } from '@core/db/service/types'
 import { toConversation, toMessage, toScope, toWorkspace } from './converter'
 import type { Row } from './converter'
+import { nextConversationSortIndex } from './utils'
 
 /**
  * 基于 node:sqlite 的存储实现。
- * 行 → 领域对象的转换全在 converter.ts，这里只写 SQL 和业务规则。
+ * 数据库行 → 项目对象的转换全在 converter.ts，这里只写 SQL 和业务规则。
  */
 export function createSqliteRepository(db: DatabaseSync): DbRepository {
-  /** 组内新对话的 sort_index：取当前最小值 -1，插到最前；空组为 0 */
-  function nextConversationSortIndex(workspaceId: string | null): number {
-    const sql =
-      workspaceId === null
-        ? 'SELECT COALESCE(MIN(sort_index) - 1, 0) AS n FROM hy_conversation WHERE workspace_id IS NULL'
-        : 'SELECT COALESCE(MIN(sort_index) - 1, 0) AS n FROM hy_conversation WHERE workspace_id = ?'
-    const stmt = db.prepare(sql)
-    const row = (workspaceId === null ? stmt.get() : stmt.get(workspaceId)) as { n: number }
-    return row.n
-  }
-
   return {
     /** ====================  归属  ==================== */
     async listScopes() {
@@ -91,7 +81,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       const now = Date.now()
       const id = randomUUID()
       const title = '新对话'
-      const sortIndex = nextConversationSortIndex(workspaceId)
+      const sortIndex = nextConversationSortIndex(db, workspaceId)
 
       db.prepare(
         `INSERT INTO hy_conversation(id, scope_id, workspace_id, title, sort_index, created_at, updated_at)

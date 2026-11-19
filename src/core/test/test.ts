@@ -6,7 +6,7 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
-import { parseBlocks, parseBlocksFromText, toProviderMessages, buildContext } from '@core'
+import { parseBlocks, parseBlocksFromText, toLangchainMessages, buildContext } from '@core'
 import { AIMessage, ToolMessage } from 'langchain'
 import type { ChatMessage, ContentBlock } from '@shared/types/messages'
 
@@ -65,7 +65,7 @@ assert.deepEqual(parseBlocksFromText('[{"type":"text","text":"hi"}]'), [
 ok('parseBlocksFromText：解码失败降级、正常 JSON 解析')
 
 /* ==================== 二、上下文组装 ==================== */
-console.log('\n[2] projection / buildContext')
+console.log('\n[2] toLangchain / buildContext')
 
 const history: ChatMessage[] = [
   {
@@ -117,19 +117,19 @@ const history: ChatMessage[] = [
   }
 ]
 
-const provider = toProviderMessages(buildContext(history))
+const converted = toLangchainMessages(buildContext(history))
 
-assert.equal(provider.length, 3) // 第 4 条被跳过
-assert.equal(provider[0].getType(), 'human')
-assert.equal(provider[1].getType(), 'ai')
-assert.deepEqual((provider[1] as AIMessage).tool_calls?.[0], {
+assert.equal(converted.length, 3) // 第 4 条被跳过
+assert.equal(converted[0].getType(), 'human')
+assert.equal(converted[1].getType(), 'ai')
+assert.deepEqual((converted[1] as AIMessage).tool_calls?.[0], {
   id: 'call_1',
   name: 'readFile',
   args: { path: 'README.md' },
   type: 'tool_call'
 })
-assert.equal(provider[2].getType(), 'tool')
-assert.equal((provider[2] as ToolMessage).tool_call_id, 'call_1')
+assert.equal(converted[2].getType(), 'tool')
+assert.equal((converted[2] as ToolMessage).tool_call_id, 'call_1')
 ok('role 映射、tool-call 转换、空消息跳过')
 
 console.log('')

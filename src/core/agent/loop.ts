@@ -3,14 +3,14 @@ import type { AgentEvent } from '@shared/types/agents'
 import type { MessageUsage } from '@shared/types/messages'
 import { getRepository } from '@core/db'
 import { getModel } from '@core/llm/model'
-import { extractText } from '@core/llm/content'
 import { buildContext } from '@core/memory/build'
-import { toProviderMessages } from './projection'
+import { extractText } from './fromLangchain'
+import { toLangchainMessages } from './toLangchain'
 import { generateTitle } from './title'
 
 /**
  * 一轮对话：落用户消息 → 流式调用模型 → 落助手消息。
- * 只做编排，具体工具都在兄弟文件里（projection / title / llm/content）。
+ * 只做编排，具体工具都在兄弟文件里（toLangchain / fromLangchain / title）。
  */
 export async function sendMessage(
   conversationId: string,
@@ -34,7 +34,7 @@ export async function sendMessage(
 
   // 4. 每轮重读历史，不维护内存数组
   const history = await repo.listMessages(conversationId)
-  const messages = toProviderMessages(buildContext(history))
+  const messages = toLangchainMessages(buildContext(history))
   if (history.length === 1) {
     const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
     if (fallback.length > 0) {
@@ -70,7 +70,7 @@ export async function sendMessage(
       }
     }
     // 路径 A：流正常结束，但用户中途点了停止
-    // （有些 provider 被 abort 后不抛错，只是安静地结束迭代）
+    // （有些模型接口被 abort 后不抛错，只是安静地结束迭代）
     if (signal?.aborted === true) {
       await finishAborted()
       return
@@ -97,7 +97,7 @@ export async function sendMessage(
       void generateTitle(conversationId, text, reply, emit)
     }
   } catch (err) {
-    // 路径 B：provider 抛了 AbortError
+    // 路径 B：模型接口抛了 AbortError
     if (signal?.aborted === true) {
       await finishAborted()
       return

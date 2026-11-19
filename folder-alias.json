@@ -42,7 +42,7 @@
         "description": "数据访问"
     },
     "src/core/db/service/types.ts": {
-        "description": "存储契约"
+        "description": "接口定义"
     },
     "src/core/db/service/impl": {
         "description": "具体实现"
@@ -66,7 +66,7 @@
         "description": "消息类型"
     },
     "src/core/llm/catalog.ts": {
-        "description": "模型校验"
+        "description": "模型能力定义"
     },
     "src/shared/types/agents.ts": {
         "description": "loop状态"
@@ -82,5 +82,29 @@
     },
     "src/core/agent/title.ts": {
         "description": "对话标题"
+    },
+    "src/core/test": {
+        "description": "测试"
+    },
+    "src/core/db/service/impl/sqlite/converter.ts": {
+        "description": "转换器"
+    },
+    "src/core/db/service/impl/sqlite/index.ts": {
+        "description": "实现"
+    },
+    "src/core/db/service/impl/sqlite/utils.ts": {
+        "description": "工具"
+    },
+    "src/core/memory/build.ts": {
+        "description": "组装上下文"
+    },
+    "src/core/llm/content.ts": {
+        "description": "langchain转换器"
+    },
+    "src/core/agent/toLangchain.ts": {
+        "description": "消息转Langchain"
+    },
+    "src/core/agent/fromLangchain.ts": {
+        "description": "Langchain转消息"
     }
 }

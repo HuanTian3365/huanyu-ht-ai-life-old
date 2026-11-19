@@ -15,7 +15,7 @@
 /** ====================  Agent  ==================== */
 export { sendMessage } from './agent/loop'
 export { generateTitle } from './agent/title'
-export { toProviderMessages } from './agent/projection'
+export { toLangchainMessages } from './agent/toLangchain'
 
 /** ====================  存储  ==================== */
 export { openDb, closeDb, getRepository } from './db'
@@ -23,7 +23,7 @@ export type { DbRepository } from './db/service/types'
 
 /** ====================  模型  ==================== */
 export { getModel } from './llm/model'
-export { extractText } from './llm/content'
+export { extractText } from './agent/fromLangchain'
 export { MODELS, HEADROOM_TOKENS, THRESHOLD_RATIO, assertModelSpec } from './llm/catalog'
 export type { ModelSpec } from './llm/catalog'
 

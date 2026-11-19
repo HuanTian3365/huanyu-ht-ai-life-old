@@ -9,7 +9,7 @@ import registerSessionIpc from './ipc/session'
 
 /**
  * 事件注册中心。
- * 只负责把各领域的 handler 挂上去，具体实现都在 ipc/ 下，一个领域一个文件。
+ * 只负责把 IPC handler 挂上去，具体实现都在 ipc/ 下，按功能分文件。
  */
 export default function mount(ipcMain: Electron.IpcMain): void {
   // 测试连通性
