@@ -120,6 +120,7 @@
 | `03.DSH对话列表结构调研.md` | DSH 对话列表结构调研：Workspace 分组与会话的两层模型、workspace 域 v2 持久 schema、会话 header 与列表摘要、「未分组」的差集派生、排序/置顶/归档/水位线、行与组头 UI 组成，附与 system/admin/visitor 设计的对照观察。 |
 | `04.DSH与Codex会话存储调研.md` | DSH 与 Codex 会话存储调研：两者均为 append-only 事件流、content blocks 正文、工具调用与结果分离、流式期间不写库、压缩与分叉作为事件；附 DSH 实测数据（zstd 多帧格式、23 种事件全表、stream/replayState、投影缓存两层架构）、Codex rollout 格式，以及与「消息表 + UPDATE」设想的对照观察。 |
 | `05.会话消息类型调研.md` | DSH 与 Codex 会话消息类型调研：Codex 的 17 个 `ResponseItem` 变体与 `#[serde(other)]` 兜底、`ContentItem` 三型、`MessagePhase` 过程/结论、旁路 `passthrough.turn_id`；DSH 的 62 种事件类型全表、`ignorable` 白名单兼容机制、`surfaceOp: append/replace`、单调整数版本策略；附两者对照，以及「初版 6 种 + 留位 6 种 + 三个扩展位机制」的观察。 |
+| `06.DSH流式期间切换会话的实现.md` | DSH 流式期间切换会话的实现调研（2026-11-20，对应 `02.BUG`）：流式期间同样不写日志，但 Host 进程内为每个会话保留活跃 attempt 缓冲（`startedAfterSeq`/`nextIndex`/紧凑 stream），follow 的 opening 帧把这份缓冲作为 reconnect baseline 交给晚加入的订阅者，客户端重建成 `assistant/live-chunk` 临时行、用分数 seq 插进持久序列缝隙，attempt 结算时由 `settle-assistant` 原子替换；序号不连续走 rebaseline 而非静默忽略。附与幻雨的逐项对照，以及「真实分水岭是进行中状态归谁持有，不是要不要事件流」的结论。 |
 
 ### 4.5 `docs/讨论/` —— 讨论现场，可索引
 
