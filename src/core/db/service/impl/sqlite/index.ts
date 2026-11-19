@@ -2,70 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { Conversation, Scope, Workspace } from '../../../../shared/types/db'
-import type { DbRepository } from '../types'
-import type {
-  ChatMessage,
-  MessageMetadata,
-  NewMessageInput
-} from '../../../../shared/types/messages'
-import { parseBlocksFromText } from '../../../message/blocks'
+import type { DbRepository } from '@core/db/service/types'
+import { toConversation, toMessage, toScope, toWorkspace } from './converter'
+import type { Row } from './converter'
 
-/** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
-type Row = Record<string, unknown>
-
-/** 转换行数据为 Scope */
-function toScope(row: Row): Scope {
-  return {
-    id: row.id as Scope['id'],
-    label: row.label as string,
-    sortIndex: row.sort_index as number
-  }
-}
-/** 转换行数据为 Workspace */
-function toWorkspace(row: Row): Workspace {
-  return {
-    id: row.id as string,
-    scopeId: row.scope_id as Workspace['scopeId'],
-    title: row.title as string,
-    path: (row.path ?? null) as string | null,
-    defaultFlag: !!row.default_flag,
-    openStatus: !!row.open_status,
-    sortIndex: row.sort_index as number,
-    createdAt: row.created_at as number,
-    updatedAt: row.updated_at as number
-  }
-}
-
-/** 转换行数据为 Conversation */
-function toConversation(row: Row): Conversation {
-  return {
-    id: row.id as string,
-    scopeId: row.scope_id as Conversation['scopeId'],
-    workspaceId: (row.workspace_id ?? null) as string | null,
-    title: row.title as string,
-    sortIndex: row.sort_index as number,
-    createdAt: row.created_at as number,
-    updatedAt: row.updated_at as number
-  }
-}
-
-function toMessage(row: Row): ChatMessage {
-  return {
-    id: row.id as string,
-    conversationId: row.conversation_id as string,
-    seq: row.seq as number,
-    role: row.role as ChatMessage['role'],
-    content: parseBlocksFromText(row.content as string),
-    status: row.status as ChatMessage['status'],
-    toolCallId: (row.tool_call_id ?? null) as string | null,
-    metadata: (row.metadata
-      ? (JSON.parse(row.metadata as string) as MessageMetadata)
-      : null) as MessageMetadata | null,
-    createdAt: row.created_at as number
-  }
-}
-
+/**
+ * 基于 node:sqlite 的存储实现。
+ * 行 → 领域对象的转换全在 converter.ts，这里只写 SQL 和业务规则。
+ */
 export function createSqliteRepository(db: DatabaseSync): DbRepository {
   /** 组内新对话的 sort_index：取当前最小值 -1，插到最前；空组为 0 */
   function nextConversationSortIndex(workspaceId: string | null): number {
@@ -156,6 +100,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
 
       return { id, scopeId, workspaceId, title, sortIndex, createdAt: now, updatedAt: now }
     },
+
     async updateConversationTitle(id, title) {
       // 顺手更新 updated_at：标题变了说明对话有新内容，侧栏排序会用到
       db.prepare('UPDATE hy_conversation SET title = ?, updated_at = ? WHERE id = ?').run(
@@ -163,14 +108,17 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
         Date.now(),
         id
       )
-    } /** ====================  消息  ==================== */,
+    },
+
+    /** ====================  消息  ==================== */
     async listMessages(conversationId: string) {
       const rows = db
         .prepare('SELECT * FROM hy_message WHERE conversation_id = ? ORDER BY seq ASC')
         .all(conversationId)
       return rows.map((r) => toMessage(r as Row))
     },
-    async appendMessage(conversationId: string, input: NewMessageInput) {
+
+    async appendMessage(conversationId: string, input) {
       const now = Date.now()
       const id = input.id || randomUUID()
       db.prepare(

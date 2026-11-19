@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { ToolCall } from '@langchain/core/messages/tool'
-import type { ChatMessage, ContentBlock } from '../../shared/types/messages'
+import type { ChatMessage, ContentBlock } from '@shared/types/messages'
 
 /**
  * 领域消息 → provider 消息。

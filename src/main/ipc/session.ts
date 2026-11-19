@@ -1,5 +1,5 @@
 import { IPC } from '../../shared/ipc'
-import { getRepository } from '../../core/db'
+import { getRepository } from '../../core'
 import type { NewMessageInput } from '../../shared/types/messages'
 
 export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {

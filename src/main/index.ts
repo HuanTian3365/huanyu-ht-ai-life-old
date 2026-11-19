@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
-import { closeDb, openDb } from '../core/db'
+import { closeDb, openDb } from '../core'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()

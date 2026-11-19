@@ -79,5 +79,8 @@
     },
     "src/renderer/src/hooks/useChat.ts": {
         "description": "对话"
+    },
+    "src/core/agent/title.ts": {
+        "description": "对话标题"
     }
 }

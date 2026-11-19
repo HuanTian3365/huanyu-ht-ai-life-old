@@ -1,8 +1,8 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
-import type { AgentEvent } from '../../shared/types/agents'
-import { getRepository } from '../db'
-import { getModel } from '../llm/model'
-import { extractText } from '../llm/content'
+import type { AgentEvent } from '@shared/types/agents'
+import { getRepository } from '@core/db'
+import { getModel } from '@core/llm/model'
+import { extractText } from '@core/llm/content'
 
 /** 标题最长字数。中文 20 字在侧栏一行放得下 */
 const MAX_TITLE_LENGTH = 20

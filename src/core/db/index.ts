@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import migrate from './init/migrate'
-import { createSqliteRepository } from './service/impl/sqliteRepository'
+import { createSqliteRepository } from './service/impl/sqlite'
 import type { DbRepository } from './service/types'
 
 /** 数据库实例 */

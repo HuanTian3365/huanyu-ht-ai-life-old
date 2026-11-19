@@ -1,5 +1,5 @@
-import type { Conversation, Scope, Workspace } from '../../../shared/types/db'
-import type { ChatMessage, NewMessageInput } from '../../../shared/types/messages'
+import type { Conversation, Scope, Workspace } from '@shared/types/db'
+import type { ChatMessage, NewMessageInput } from '@shared/types/messages'
 
 /**
  * 存储层唯一对外契约。

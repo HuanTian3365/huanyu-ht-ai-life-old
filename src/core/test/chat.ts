@@ -6,8 +6,7 @@
  * 与 core/test/test.ts 的区别：那个离线、确定性；这个要网络和 API_KEY。
  */
 import 'dotenv/config'
-import { sendMessage } from '../agent/loop'
-import { closeDb, getRepository, openDb } from '../db'
+import { sendMessage, closeDb, getRepository, openDb } from '@core'
 
 const prompt = process.argv[2] ?? '你好，简单介绍一下你自己'
 

@@ -6,11 +6,9 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
-import { parseBlocks, parseBlocksFromText } from '../message/blocks'
-import { toProviderMessages } from '../agent/projection'
-import { buildContext } from '../memory/build'
+import { parseBlocks, parseBlocksFromText, toProviderMessages, buildContext } from '@core'
 import { AIMessage, ToolMessage } from 'langchain'
-import type { ChatMessage, ContentBlock } from '../../shared/types/messages'
+import type { ChatMessage, ContentBlock } from '@shared/types/messages'
 
 /** 打印一条通过的检查项 */
 function ok(name: string): void {
