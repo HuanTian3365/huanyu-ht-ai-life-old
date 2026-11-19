@@ -104,10 +104,15 @@
 
 | 文件 | 大体描述 |
 | --- | --- |
-| `01.2026-11-17-对话链路设计.md` | 对话链路设计（讨论中）：定位「先简单 DSH 再幻雨」；手搓记忆（短期/摘要/长期三层）、消息表 + seq、初版 6 种 + 留位 6 种 block 类型、流式不落库、core 分层与 agent loop 时序、`AgentEvent` 协议、渲染层拆分、8 步实施顺序；分歧记录了事件流 vs 消息表、LangGraph checkpointer、压缩策略的取舍；未定含工具集方向、标题生成、大内容截断阈值、人格写法。 |
-| `02.2026-11-17-实现迭代计划.md` | 对话链路实现迭代计划（讨论中）：一条原则「数据模型一次到位、功能分版迭代」；V0.1 最小闭环（能发能收能存、非流式、无工具）→ V0.2 好用（流式/中断/markdown/标题）→ V0.3 干活（工具/启动恢复/重复提醒）→ V0.4 长跑（压缩/block 渲染细化）；含每版模块清单、关键决策、验收项、版本间零迁移说明。 |
-| `01.2026-11-17-对话链路设计-实现落地.md` | （分支：实现落地）A0–B3 各模块的实际产出与状态、与设计的 5 处偏差（block 减为 5 种、`blocks.ts` 落 core、模型表只留一条等）、三个工具脚本（`test` / `seed` / `chat`）、两处实现细节（`useChat` 双重竞态防护、loop 失败落库）。 |
-| `02.2026-11-17-实现迭代计划-实现落地.md` | （分支：实现落地）V0.1 验收结果（4 项已过、多轮上下文待补验）、与计划的差异、V0.2 的起手式（B4 + B5 必须一起做）。 |
+| `01.2026-11-17-对话链路设计.md` | 对话链路设计（讨论中）：定位「先简单 DSH 再幻雨」；手搓记忆（短期/摘要/长期三层）、消息表 + seq、初版 6 种 + 留位 6 种 block 类型、流式不落库、core 分层与 agent loop 时序、`AgentEvent` 协议、渲染层拆分、8 步实施顺序；分歧记录了事件流 vs 消息表、LangGraph checkpointer、压缩策略的取舍；未定含工具集方向、标题生成、大内容截断阈值、人格写法。（2026-11-19 已按重构后的代码核对路径，事件协议 / core 分层 / 模块表的实际形态补在对应小节里） |
+| `01.2026-11-17-对话链路设计-重构前.md` | **（备份，不是讨论）** 上一行在 2026-11-19 对齐改动之前的原件。只用于回退，不维护、不追加。 |
+| `02.2026-11-17-实现迭代计划.md` | 对话链路实现迭代计划（讨论中）：一条原则「数据模型一次到位、功能分版迭代」；V0.1 最小闭环（能发能收能存、非流式、无工具）→ V0.2 好用（流式/中断/markdown/标题）→ V0.3 干活（工具/启动恢复/重复提醒）→ V0.4 长跑（压缩/block 渲染细化）；含每版模块清单、关键决策、验收项、版本间零迁移说明。（**计划文档**，路径不随重构改写；顶部有落地提示，指向实际结构与三处命名差异） |
+| `02.2026-11-17-实现迭代计划-重构前.md` | **（备份，不是讨论）** 上一行在 2026-11-19 对齐改动之前的原件。 |
+| `01.2026-11-17-对话链路设计-实现落地.md` | （分支：实现落地）A0–B3 各模块的实际产出与状态、与设计的 5 处偏差（block 减为 5 种、`blocks.ts` 落 core、模型表只留一条等）、三个工具脚本（`test` / `seed` / `chat`）、两处实现细节（`useChat` 双重竞态防护、loop 失败落库）；末节「重构对齐（2026-11-19）」是**结构变化的完整对照表**（`@core` 别名、core 门面、main/preload 按域拆分、`lib/` 纯函数抽取、lint 归零）。 |
+| `01.2026-11-17-对话链路设计-实现落地-重构前.md` | **（备份，不是讨论）** 上一行在 2026-11-19 对齐改动之前的原件。 |
+| `02.2026-11-17-实现迭代计划-实现落地.md` | （分支：实现落地）V0.1 验收结果（4 项已过、多轮上下文待补验）、与计划的差异、V0.2 的起手式；V0.2 五个模块（B4–B6 / D2 / D3）的产出与关键决策、与计划的 3 处差异（`AgentEvent` 6→5 种等）、验收（3 项待补验）、已知问题（`usage_metadata` 恒空、中断消息回灌无标记）与技术债、重构对齐要点。 |
+| `02.2026-11-17-实现迭代计划-实现落地-重构前.md` | **（备份，不是讨论）** 上一行在 2026-11-19 对齐改动之前的原件。 |
+| `01.渲染层架构与命名规范-重构前.md` | **（备份，不是讨论）** `docs/规范与定义/01.渲染层架构与命名规范.md` 在 2026-11-19 对齐改动之前的原件。放在 `讨论/` 只是因为规范目录不存历史版本；**它不是规范，冲突时一律以 `规范与定义/` 下的那份为准**。 |
 
 ### 4.4 `docs/暂存/` —— 未经要求不得查看
 
@@ -137,6 +142,12 @@
    - 分支文档同样算新增文件：照常进 §4 索引，描述后面标注「（分支：要点）」。
    - 不要自行判断哪边是主线，也不要把两边的改动手工合并。
 
+8. **改版前先留原件**：要「对齐 / 重写」一份已有文档时，先把原文件整份拷到 `docs/讨论/`，文件名后接 `-重构前`（或对应的改动要点），再改原件。
+   - **不另建备份目录**——历史版本一律留在 `讨论/`，跟分支文档同一套做法。
+   - 拷贝件进 §4 索引，描述标「（备份，不是讨论）」，并注明它是哪一份的原件、什么时候的。
+   - **`.gitignore` 忽略了 `docs` 与 `data`**，文档不在版本控制中，git 回退不了——这份拷贝是唯一手段。
+   - 例外：`AGENTS.md` 本身在 git 里，靠 git 回退，不用拷。
+
 ---
 
 ## 6. 基础技术栈
@@ -150,14 +161,14 @@
 | Electron | 桌面容器，标准三进程模型（main / preload / renderer） |
 | electron-vite | 一套配置同时构建 main / preload / renderer；开发时渲染层走 Vite dev server，带 HMR |
 | Vite | 渲染层构建器，由 electron-vite 驱动 |
-| TypeScript | 全项目 TS。三份配置：根 `tsconfig.json` 只做引用聚合与 `@renderer` 别名，实际编译配置在 `tsconfig.node.json`（main / preload / core / shared）与 `tsconfig.web.json`（renderer + shared + preload 类型声明） |
+| TypeScript | 全项目 TS。三份配置：根 `tsconfig.json` 只做引用聚合与别名声明（`@core` / `@renderer` / `@shared`），实际编译配置在 `tsconfig.node.json`（main / preload / core / shared）与 `tsconfig.web.json`（renderer + shared + preload 类型声明） |
 | React | 渲染层 UI 框架，配 react-dom |
 | electron-builder | 打包，配置在 `electron-builder.yml`，产物在 `out/` |
 | @electron-toolkit | utils（窗口与 dev 判断）、preload（暴露 `window.electron`）、tsconfig（共享基座） |
 | pnpm | 包管理（`pnpm-lock.yaml`、`pnpm-workspace.yaml`） |
 | ESLint + Prettier | 代码规范（`@electron-toolkit` 规则集）与格式化，另有 `.editorconfig` |
 
-原生配置约定：路径别名 `@renderer` → `src/renderer/src`。加别名要同时改 `electron.vite.config.ts` 和 tsconfig，只改一处会出现「能跑但类型报错」或反之。
+原生配置约定：路径别名分两侧——渲染层用 `@renderer`（→ `src/renderer/src`）与 `@shared`；node 侧（main / preload / core）用 `@core`（→ `src/core`）与 `@shared`。加别名要同时改 `electron.vite.config.ts` 和 tsconfig（`tsconfig.node.json` 或 `tsconfig.web.json`），只改一处会出现「能跑但类型报错」或反之。
 
 常用命令：`pnpm dev` 开发、`pnpm typecheck`（node + web 两侧）、`pnpm lint`、`pnpm format`、`pnpm build` 构建、`pnpm build:unpack`（仅目录产物）、`pnpm build:win` / `pnpm build:mac` / `pnpm build:linux` 打各平台安装包。
 
@@ -165,6 +176,14 @@
 
 | 依赖 | 用途 |
 | --- | --- |
+| langchain | Agent 框架，实际**只用了 `initChatModel`** 一个入口（`core/llm/model.ts`）。`createAgent` / `streamEvents` / checkpointer 都主动放弃——它从「agent 框架」降级成「模型 SDK 的一层薄封装」，理由见讨论文档 §5.1 |
+| @langchain/core | `BaseChatModel` 类型 + `HumanMessage` / `AIMessage` / `SystemMessage` / `ToolMessage`。项目消息与 langchain 消息的转换在 `core/agent/toLangchain.ts` |
+| @langchain/openai | **代码里没有直接 import**。由 `initChatModel(..., { modelProvider: 'openai' })` 在运行时按名加载，负责 OpenAI 兼容协议的收发 |
+| dotenv | 读项目根的 `.env`（`API_URL` / `API_KEY` / `API_MODEL`）。`main/index.ts` 与 `core/test/chat.ts` 里 `import 'dotenv/config'` |
+| react-markdown + remark-gfm | 助手消息的 markdown 渲染（`MessageBlockText.tsx`）。没装 `@tailwindcss/typography`，样式用 `[&_x]:` 手写，复用项目 CSS 变量 |
+| @shadcn/react | shadcn 的新版组件注册表。`components/ui/message-scroller.tsx` 从 `@shadcn/react/message-scroller` 引入——是 `components/ui/` 里唯一依赖运行时包的一个 |
+| clsx | 类名条件拼接，`MessageList.tsx` 直接用了；`cn`（`@renderer/lib/utils`）是另一条路，两者并存 |
+| tsx | 跑 core 的验证脚本（`pnpm test` → `tsx src/core/test/test.ts`），不进打包产物 |
 | react-router | 路由，用 `createHashRouter`（hash 路由，打包后按 `file://` 加载也不会 404） |
 | tailwindcss + @tailwindcss/vite | 样式，走 Vite 插件，没有 `tailwind.config`，入口是 `src/renderer/src/assets/main.css` |
 | shadcn | 组件脚手架，配置在 `components.json`（base-nova 风格、CSS 变量、别名指向 `@renderer/components`） |
