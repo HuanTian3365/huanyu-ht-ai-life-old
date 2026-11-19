@@ -21,6 +21,8 @@ export interface DbRepository {
   listConversations(): Promise<Conversation[]>
   /** workspaceId 为 null 表示未分组 */
   createConversation(workspaceId: string | null): Promise<Conversation>
+  /** 更新对话标题 */
+  updateConversationTitle(id: string, title: string): Promise<void>
   /** ====================  消息  ==================== */
   /** 按 seq 升序返回某对话的全部消息 */
   listMessages(conversationId: string): Promise<ChatMessage[]>

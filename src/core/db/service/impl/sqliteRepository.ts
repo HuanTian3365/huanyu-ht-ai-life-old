@@ -156,7 +156,14 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
 
       return { id, scopeId, workspaceId, title, sortIndex, createdAt: now, updatedAt: now }
     },
-    /** ====================  消息  ==================== */
+    async updateConversationTitle(id, title) {
+      // 顺手更新 updated_at：标题变了说明对话有新内容，侧栏排序会用到
+      db.prepare('UPDATE hy_conversation SET title = ?, updated_at = ? WHERE id = ?').run(
+        title,
+        Date.now(),
+        id
+      )
+    } /** ====================  消息  ==================== */,
     async listMessages(conversationId: string) {
       const rows = db
         .prepare('SELECT * FROM hy_message WHERE conversation_id = ? ORDER BY seq ASC')

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Scope, Workspace } from '@shared/types/db'
 import { dialogApi, sessionApi } from '@renderer/lib/ipc'
 import { useNavigate } from 'react-router'
+import { agentApi } from '@renderer/lib/ipc'
 
 /** 一个工作区下的对话分组；默认分组（未分组）也占一个位置 */
 export interface ConversationGroup {
@@ -74,6 +75,19 @@ export function useSessionList(): UseWorkspaceListResult {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
   }, [refresh])
+  /**
+   * 订阅标题更新：core 在首轮对话后会把新标题推过来。
+   * 只更新这一条，不 refresh()——全量重拉三次 IPC 只为改一个字段，太重。
+   */
+  useEffect(() => {
+    const off = agentApi.onEvent((event) => {
+      if (event.type !== 'title') return
+      setConversations((prev) =>
+        prev.map((c) => (c.id === event.conversationId ? { ...c, title: event.title } : c))
+      )
+    })
+    return off
+  }, [])
 
   /** 新增工作区 */
   const addWorkspace = useCallback(async (): Promise<void> => {

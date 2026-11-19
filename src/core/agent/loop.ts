@@ -5,6 +5,8 @@ import { toProviderMessages } from './projection'
 import type { AgentEvent } from '../../shared/types/agents'
 import { randomUUID } from 'node:crypto'
 import type { MessageUsage } from '../../shared/types/messages'
+import { HumanMessage, SystemMessage } from '@langchain/core/messages'
+import type { DbRepository } from '../db/service/types'
 
 export async function sendMessage(
   conversationId: string,
@@ -29,6 +31,13 @@ export async function sendMessage(
   // 4. 每轮重读历史，不维护内存数组
   const history = await repo.listMessages(conversationId)
   const messages = toProviderMessages(buildContext(history))
+  if (history.length === 1) {
+    const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
+    if (fallback.length > 0) {
+      await repo.updateConversationTitle(conversationId, fallback)
+      emit({ type: 'title', conversationId, title: fallback })
+    }
+  }
 
   // 输出内容
   let reply = ''
@@ -79,6 +88,9 @@ export async function sendMessage(
       messageId: assistantId,
       message: assistantMessage
     })
+    if (history.length === 1) {
+      void generateTitle(conversationId, text, reply, emit, repo)
+    }
   } catch (err) {
     // 路径 B：provider 抛了 AbortError
     if (signal?.aborted === true) {
@@ -137,4 +149,33 @@ function extractText(content: unknown): string {
     }
   }
   return parts.join('\n')
+}
+
+/**
+ * 用首轮问答生成对话标题。
+ * 失败静默：标题是锦上添花，不能因为它影响对话本身。
+ */
+async function generateTitle(
+  conversationId: string,
+  userText: string,
+  assistantText: string,
+  emit: (event: AgentEvent) => void,
+  repo: DbRepository
+): Promise<void> {
+  try {
+    const model = await getModel()
+    const res = await model.invoke([
+      new SystemMessage('用不超过 10 个字概括这段对话的主题，只输出标题本身，不要引号、不要句号'),
+      // 助手回复截断到 500 字：标题只需要主题，不需要全文
+      new HumanMessage(`用户：${userText}\n助手：${assistantText.slice(0, 500)}`)
+    ])
+
+    const title = extractText(res.content).replace(/\s+/g, ' ').trim().slice(0, 20)
+    if (title.length === 0) return
+
+    await repo.updateConversationTitle(conversationId, title)
+    emit({ type: 'title', conversationId, title })
+  } catch {
+    // 静默
+  }
 }
