@@ -1,13 +1,13 @@
 /**
  * 手动验证 agent loop：跑一次真实模型调用。
- * 跑法（项目根目录）：pnpm tsx src/core/chat.ts "你好"
+ * 跑法（项目根目录）：pnpm tsx src/core/test/chat.ts "你好"
  *
  * 用内存库，不污染 data/workSpace.db，每次跑都是一个干净对话。
- * 与 core/test.ts 的区别：那个离线、确定性；这个要网络和 API_KEY。
+ * 与 core/test/test.ts 的区别：那个离线、确定性；这个要网络和 API_KEY。
  */
 import 'dotenv/config'
-import { sendMessage } from './agent/loop'
-import { closeDb, getRepository, openDb } from './db'
+import { sendMessage } from '../agent/loop'
+import { closeDb, getRepository, openDb } from '../db'
 
 const prompt = process.argv[2] ?? '你好，简单介绍一下你自己'
 

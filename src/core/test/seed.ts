@@ -1,9 +1,9 @@
 /**
  * 往真实数据库插假数据，用来在界面上肉眼验证各种 block 的渲染。
- * 跑法（必须在项目根目录）：pnpm tsx src/core/seed.ts
+ * 跑法（必须在项目根目录）：pnpm tsx src/core/test/seed.ts
  *
  * 会先清空目标对话的旧消息再重插，可重复运行。
- * 与 core/test.ts 的区别：那个用 ':memory:'，这个改 data/workSpace.db。
+ * 与 core/test/test.ts 的区别：那个用 ':memory:'，这个改 data/workSpace.db。
  */
 import { join } from 'node:path'
 import { closeDb, getRepository, openDb } from '../db'

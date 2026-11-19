@@ -5,8 +5,7 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/core/**/*",
-    "src/shared/**/*",
-    "src/renderer/src/router/routers.tsx"
+    "src/shared/**/*"
   ],
   "compilerOptions": {
     "composite": true,
