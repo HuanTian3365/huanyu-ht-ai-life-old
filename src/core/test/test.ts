@@ -20,7 +20,6 @@ function rawTypeOf(block: ContentBlock): string {
   return block.type === 'unknown' ? block.rawType : `<${block.type}>`
 }
 
-/* ==================== 一、block 解析（纯函数） ==================== */
 console.log('\n[1] parseBlocks / parseBlocksFromText')
 
 // 空值给空数组，不是降级成 unknown——库里 content 为空是合法的
@@ -64,7 +63,6 @@ assert.deepEqual(parseBlocksFromText('[{"type":"text","text":"hi"}]'), [
 ])
 ok('parseBlocksFromText：解码失败降级、正常 JSON 解析')
 
-/* ==================== 二、上下文组装 ==================== */
 console.log('\n[2] toLangchain / buildContext')
 
 const history: ChatMessage[] = [

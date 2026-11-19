@@ -13,13 +13,11 @@ import { nextConversationSortIndex } from './utils'
  */
 export function createSqliteRepository(db: DatabaseSync): DbRepository {
   return {
-    /** ====================  归属  ==================== */
     async listScopes() {
       const rows = db.prepare('SELECT * FROM hy_scope ORDER BY sort_index ASC').all()
       return rows.map((r) => toScope(r as Row))
     },
 
-    /** ====================  工作区  ==================== */
     async listWorkspaces() {
       const rows = db
         .prepare('SELECT * FROM hy_workspace ORDER BY scope_id ASC, sort_index ASC')
@@ -60,7 +58,6 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       db.prepare('UPDATE hy_workspace SET open_status = ? WHERE id = ?').run(open ? 1 : 0, id)
     },
 
-    /** ====================  对话  ==================== */
     async listConversations() {
       const rows = db
         .prepare('SELECT * FROM hy_conversation ORDER BY workspace_id ASC, sort_index ASC')
@@ -100,7 +97,6 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       )
     },
 
-    /** ====================  消息  ==================== */
     async listMessages(conversationId: string) {
       const rows = db
         .prepare('SELECT * FROM hy_message WHERE conversation_id = ? ORDER BY seq ASC')

@@ -1,25 +1,25 @@
 import { sessionApi, agentApi } from '@renderer/lib/ipc'
-import { applyAgentEvent } from '@renderer/lib/chat'
+import { applyAgentEvent } from '@renderer/lib/agentEvent'
 import type { ChatMessage } from '@shared/types/messages'
 import { useEffect, useRef, useState } from 'react'
 
 export interface UseChatResult {
-  /** 当前对话的消息，按 seq 升序 */
+  /** 当前对话的消息，按顺序排好 */
   messages: ChatMessage[]
-  /** 首次加载 / 切换对话时为 true */
+  /** 第一次加载、或者刚切换对话时为 true */
   isLoading: boolean
-  /** 发送中（Composer 用它切按钮形态） */
+  /** 正在发送（输入框按钮据此在「发送」和「停止」之间切换） */
   isSending: boolean
   error: string | null
-  /** 发一条用户消息，真正的回复通过 agent 事件推回来 */
+  /** 发一条消息。回复不从这里返回，而是通过事件一条条推过来 */
   send: (text: string) => Promise<void>
   /** 停止当前对话的生成 */
   abort: () => Promise<void>
 }
 
 /**
- * 单个对话的状态编排：加载历史、订阅事件、发送、中断。
- * 「事件怎么改消息列表」的规则在 lib/chat.ts 的 applyAgentEvent 里，这里只做转发。
+ * 一个对话的全部状态：消息列表、发送中、错误、发送、停止。
+ * 事件怎么改消息列表，写在 lib/agentEvent.ts 里，这里只负责订阅和转发。
  */
 export function useChat(conversationId: string | null): UseChatResult {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -27,21 +27,20 @@ export function useChat(conversationId: string | null): UseChatResult {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  /** 记录当前对话，供异步回调判断「自己是否已经过期」 */
+  /** 记下当前是哪个对话，异步操作回来后用它判断用户有没有切走 */
   const currentIdRef = useRef(conversationId)
 
   useEffect(() => {
     currentIdRef.current = conversationId
   }, [conversationId])
 
-  /** ============ 一、加载历史 ============ */
   useEffect(() => {
     let cancelled = false
 
     async function load(): Promise<void> {
       setMessages([])
-      // 切换对话时把发送态也清掉：上一个对话的流可能还在跑，
-      // 它的 finally 会因为 currentIdRef 不匹配而跳过，这里的重置就是兜底
+      // 切换对话时把发送状态清掉。
+      // 上一个对话可能还在生成，但它结束时不会去动新对话的状态，所以这里要手动清
       setIsSending(false)
 
       if (conversationId == null) {
@@ -72,21 +71,19 @@ export function useChat(conversationId: string | null): UseChatResult {
     }
   }, [conversationId])
 
-  /** ============ 二、订阅 agent 事件 ============ */
   useEffect(() => {
-    // 挂载即订阅，不能等到 send 里才订阅：
-    // user-message 在 appendMessage 之后立刻推送，晚一步就漏了
+    // 一进来就订阅，不能等发送时才订阅：
+    // 用户消息一存库就立刻推过来了，晚一步就收不到
     const off = agentApi.onEvent((event) => {
-      // 不是当前对话的事件一律丢弃（另一个对话的流可能还在跑）
+      // 别的对话发来的事件直接忽略（另一个对话可能还在生成）
       if (event.conversationId !== conversationId) return
       setMessages((prev) => applyAgentEvent(prev, event))
     })
 
-    // 返回的取消订阅函数直接交给 effect 的 cleanup
+    // 返回的函数会在组件卸载时调用，用来取消订阅
     return off
   }, [conversationId])
 
-  /** ============ 三、发送 ============ */
   async function send(text: string): Promise<void> {
     if (conversationId === null) return
     const targetId = conversationId
@@ -95,13 +92,13 @@ export function useChat(conversationId: string | null): UseChatResult {
     setError(null)
 
     try {
-      // 流结束后才 resolve，中间过程全靠事件推
+      // 等模型全部说完才返回，中间的内容靠事件一条条推过来
       await agentApi.send(targetId, text)
     } catch {
-      // 错误已经通过 assistant-end 事件显示在气泡里了，
-      // 这里再弹一条横幅是重复的。catch 保留是为了吞掉 rejection。
+      // 出错了不用管：错误消息已经通过事件显示在气泡里了，
+      // 这里再弹一条就重复了。catch 留着是为了不让它变成未处理的错误
     } finally {
-      // 切走了就别动新对话的发送态
+      // 用户已经切走了，别去改新对话的状态
       if (currentIdRef.current === targetId) setIsSending(false)
     }
   }
@@ -109,7 +106,7 @@ export function useChat(conversationId: string | null): UseChatResult {
   async function abort(): Promise<void> {
     if (conversationId === null) return
     await agentApi.abort(conversationId)
-    // 注意：这里不 setIsSending(false)
+    // 这里不关发送状态，等真正停下来再关（见 send 的 finally）
   }
 
   return {

@@ -14,7 +14,7 @@ export default defineConfig(
       // shadcn 生成物：规范规定禁止手改，且用双引号 + CRLF 生成，
       // 与项目 prettier 配置（单引号 + LF）不一致，逐个修没有意义
       'src/renderer/src/components/ui/**',
-      'src/renderer/src/hooks/use-mobile.ts'
+      'src/renderer/src/hooks/useMobile.ts'
     ]
   },
   tseslint.configs.recommended,

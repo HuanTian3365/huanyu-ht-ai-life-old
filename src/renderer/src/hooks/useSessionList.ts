@@ -1,24 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Scope, Workspace } from '@shared/types/db'
 import { agentApi, dialogApi, sessionApi } from '@renderer/lib/ipc'
-import { buildSections } from '@renderer/lib/session'
-import type { ScopeSection } from '@renderer/lib/session'
+import { buildSections } from '@renderer/lib/sessionTree'
+import type { ScopeSection } from '@renderer/lib/sessionTree'
 import { useNavigate } from 'react-router'
 
 export interface UseWorkspaceListResult {
+  /** 侧栏要显示的树：分区 → 分组 → 对话 */
   sections: ScopeSection[]
+  /** 第一次加载时为 true */
   isLoading: boolean
+  /** 出错信息，没出错就是 null */
   error: string | null
+  /** 选一个目录，加为新工作区 */
   addWorkspace: () => Promise<void>
+  /** 新建一个对话并跳过去；传 null 表示放进「未分组」 */
   addConversation: (workspaceId: string | null) => Promise<void>
+  /** 展开 / 收起一个工作区 */
   toggleWorkspaceOpen: (id: string, open: boolean) => Promise<void>
 }
 
 /**
- * 工作区与对话列表的唯一状态源。
- * 必须只调用一次（放在 Sidebar），通过 props 往下传，否则各处会各持一份状态。
+ * 侧栏的数据源：分区、工作区、对话。
  *
- * 树状派生在 lib/session.ts 的 buildSections 里，这里只管状态与副作用。
+ * 只能在 Sidebar 里调用一次，再通过 props 往下传。
+ * 多调用几次会各拿一份数据，改了一处别处不知道。
+ *
+ * 怎么把三段数据摆成树，写在 lib/sessionTree.ts 里，这里只负责拿数据和改数据。
  */
 export function useSessionList(): UseWorkspaceListResult {
   const navigate = useNavigate()
@@ -34,7 +42,7 @@ export function useSessionList(): UseWorkspaceListResult {
   /** 错误信息 */
   const [error, setError] = useState<string | null>(null)
 
-  /** 加载数据 */
+  /** 重新从数据库拉一遍全部数据 */
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const [nextScopes, nextWorkspaces, nextConversations] = await Promise.all([
@@ -54,14 +62,14 @@ export function useSessionList(): UseWorkspaceListResult {
   }, [])
 
   useEffect(() => {
-    // 初次挂载时拉一次；refresh 内部第一个 await 之前没有 setState，规则误报
+    // 第一次打开时拉一次。eslint 以为这里会同步改状态，实际不会
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
   }, [refresh])
 
   /**
-   * 订阅标题更新：core 在首轮对话后会把新标题推过来。
-   * 只更新这一条，不 refresh()——全量重拉三次 IPC 只为改一个字段，太重。
+   * 标题更新：core 在第一轮聊完后会把新标题推过来。
+   * 只改这一条的标题，不整个重新加载——为了一个字段重拉三次，不划算。
    */
   useEffect(() => {
     const off = agentApi.onEvent((event) => {
@@ -92,9 +100,9 @@ export function useSessionList(): UseWorkspaceListResult {
   )
 
   /**
-   * 切换工作区展开状态。
-   * 先翻本地 state 让界面立刻响应，再后台写库；写失败则翻回来并报错。
-   * 不走 refresh：折叠是高频操作，没必要重拉整个列表。
+   * 展开 / 收起一个工作区。
+   * 先改界面让它立刻有反应，再后台存库；存失败就翻回来并报错。
+   * 不整个重新加载——折叠是常做的事，每次都重拉列表太浪费。
    */
   const toggleWorkspaceOpen = useCallback(async (id: string, open: boolean): Promise<void> => {
     const flip = (target: boolean): void => {
@@ -111,7 +119,7 @@ export function useSessionList(): UseWorkspaceListResult {
     }
   }, [])
 
-  /** 树状结构：三段扁平数据交给纯函数派生 */
+  /** 把三段数据摆成侧栏要的树 */
   const sections = useMemo<ScopeSection[]>(
     () => buildSections(scopes, workspaces, conversations),
     [scopes, workspaces, conversations]

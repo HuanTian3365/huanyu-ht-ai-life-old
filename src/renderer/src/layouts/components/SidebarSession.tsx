@@ -7,7 +7,7 @@ import {
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import SidebarSessionGroup from './SidebarSessionGroup'
-import type { ScopeSection } from '@renderer/lib/session'
+import type { ScopeSection } from '@renderer/lib/sessionTree'
 import SidebarSessionHeader from './SidebarSessionHeader'
 
 interface Props {

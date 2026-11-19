@@ -12,23 +12,18 @@
  * 暴露这些等于允许外部绕过 openDb 自己建库、自己迁移，会绕过 PRAGMA 和幂等保护。
  */
 
-/** ====================  Agent  ==================== */
 export { sendMessage } from './agent/loop'
 export { generateTitle } from './agent/title'
 export { toLangchainMessages } from './agent/toLangchain'
 
-/** ====================  存储  ==================== */
 export { openDb, closeDb, getRepository } from './db'
 export type { DbRepository } from './db/service/types'
 
-/** ====================  模型  ==================== */
 export { getModel } from './llm/model'
 export { extractText } from './agent/fromLangchain'
 export { MODELS, HEADROOM_TOKENS, THRESHOLD_RATIO, assertModelSpec } from './llm/catalog'
 export type { ModelSpec } from './llm/catalog'
 
-/** ====================  记忆  ==================== */
 export { buildContext } from './memory/build'
 
-/** ====================  消息  ==================== */
 export { parseBlocks, parseBlocksFromText, KNOWN_BLOCK_TYPES } from './message/blocks'
