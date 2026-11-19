@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Scope, Workspace } from '@shared/types/db'
 import { dialogApi, sessionApi } from '@renderer/lib/ipc'
+import { useNavigate } from 'react-router'
 
 /** 一个工作区下的对话分组；默认分组（未分组）也占一个位置 */
 export interface ConversationGroup {
@@ -36,6 +37,7 @@ export interface UseWorkspaceListResult {
  * 必须只调用一次（放在 Sidebar），通过 props 往下传，否则各处会各持一份状态。
  */
 export function useSessionList(): UseWorkspaceListResult {
+  const navigate = useNavigate()
   /** 归属列表 */
   const [scopes, setScopes] = useState<Scope[]>([])
   /** 工作区列表（含默认分组记录） */
@@ -84,10 +86,11 @@ export function useSessionList(): UseWorkspaceListResult {
   /** 新建对话 */
   const addConversation = useCallback(
     async (workspaceId: string | null): Promise<void> => {
-      await sessionApi.createConversation(workspaceId)
+      const res = await sessionApi.createConversation(workspaceId)
       await refresh()
+      navigate(`/chat/${res.id}`)
     },
-    [refresh]
+    [navigate, refresh]
   )
 
   /**
