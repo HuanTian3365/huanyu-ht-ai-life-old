@@ -10,6 +10,8 @@ import type { AgentEvent } from '../shared/types/agents'
 // 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
 // 主 → 渲染：            webContents.send   ↔  ipcRenderer.on
 
+const running = new Map<string, AbortController>()
+
 /**
  * 事件注册中心
  */
@@ -17,7 +19,7 @@ export default function mount(ipcMain: Electron.IpcMain): void {
   // 测试连通性
   ipcMain.on(IPC.ping, () => console.log('pong'))
   /** ====================  Agent  ==================== */
-  // 发送对话（V0.1 非流式：等模型整段回复完才返回）
+  // 发送对话
   ipcMain.handle(IPC.agent.send, async (_event, conversationId: unknown, text: unknown) => {
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       throw new Error('agent.send: conversationId 必须是非空字符串')
@@ -25,9 +27,27 @@ export default function mount(ipcMain: Electron.IpcMain): void {
     if (typeof text !== 'string' || text.trim() === '') {
       throw new Error('agent.send: text 必须是非空字符串')
     }
-    return sendMessage(conversationId, text, broadcast)
-  })
+    // 同一对话不允许并发：两条流交错落库会让 seq 乱掉
+    if (running.has(conversationId)) {
+      throw new Error('该对话正在生成中，请先停止')
+    }
+    const controller = new AbortController()
+    running.set(conversationId, controller)
 
+    try {
+      return await sendMessage(conversationId, text, broadcast, controller.signal)
+    } finally {
+      // 成功、失败、中断都必须清理，否则这个对话永远发不出下一条
+      running.delete(conversationId)
+    }
+  })
+  ipcMain.handle(IPC.agent.abort, (_event, conversationId: unknown) => {
+    if (typeof conversationId !== 'string') {
+      throw new Error('agent.abort: conversationId 必须是字符串')
+    }
+    // 没有正在跑的流就算了，不报错
+    running.get(conversationId)?.abort()
+  })
   /** ====================  归属  ==================== */
   // 归属
   ipcMain.handle(IPC.session.scope.list, () => getRepository().listScopes())

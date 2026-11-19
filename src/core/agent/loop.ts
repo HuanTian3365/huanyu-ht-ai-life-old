@@ -9,7 +9,8 @@ import type { MessageUsage } from '../../shared/types/messages'
 export async function sendMessage(
   conversationId: string,
   text: string,
-  emit: (event: AgentEvent) => void
+  emit: (event: AgentEvent) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const repo = getRepository()
   // 1.声明：assistantId
@@ -29,11 +30,12 @@ export async function sendMessage(
   const history = await repo.listMessages(conversationId)
   const messages = toProviderMessages(buildContext(history))
 
+  // 输出内容
+  let reply = ''
   try {
     const model = await getModel()
     // 5. 流式调用模型
-    const stream = await model.stream(messages)
-    let reply = ''
+    const stream = await model.stream(messages, { signal })
     let usage: MessageUsage | undefined
 
     // 6.遍历流式输出
@@ -54,7 +56,12 @@ export async function sendMessage(
         }
       }
     }
-
+    // 路径 A：流正常结束，但用户中途点了停止
+    // （有些 provider 被 abort 后不抛错，只是安静地结束迭代）
+    if (signal?.aborted === true) {
+      await finishAborted()
+      return
+    }
     // 9.落地模型输出
     const assistantMessage = await repo.appendMessage(conversationId, {
       id: assistantId,
@@ -73,6 +80,11 @@ export async function sendMessage(
       message: assistantMessage
     })
   } catch (err) {
+    // 路径 B：provider 抛了 AbortError
+    if (signal?.aborted === true) {
+      await finishAborted()
+      return
+    }
     // 模型失败也要在库里留痕
     const errorMessage = await repo.appendMessage(conversationId, {
       id: assistantId,
@@ -88,6 +100,21 @@ export async function sendMessage(
     })
     emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: errorMessage })
     throw err
+  }
+
+  /**
+   * 用户主动停止：落一条 aborted 消息，不抛错。
+   * 抽成函数是因为「流正常结束但已 aborted」和「流抛 AbortError」两条路径都要调它。
+   */
+  async function finishAborted(): Promise<void> {
+    const abortedMessage = await repo.appendMessage(conversationId, {
+      id: assistantId,
+      role: 'assistant',
+      status: 'aborted',
+      content: [{ type: 'text', text: reply }], // 半截内容，可能为空字符串
+      metadata: { model: process.env.API_MODEL }
+    })
+    emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: abortedMessage })
   }
 }
 

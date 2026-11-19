@@ -18,13 +18,15 @@ interface Props {
   isSending: boolean
   error: string | null
   onSend: (text: string) => Promise<void>
+  onAbort: () => Promise<void>
 }
 export default function MessageList({
   messages,
   isLoading,
   isSending,
   error,
-  onSend
+  onSend,
+  onAbort
 }: Props): React.JSX.Element {
   return (
     <MessageScrollerProvider>
@@ -74,7 +76,7 @@ export default function MessageList({
               <Composer
                 sendStatus={isSending ? 'send' : 'input'}
                 onSend={onSend}
-                onInterrupt={() => {}}
+                onInterrupt={() => void onAbort()}
                 onQueue={() => {}}
               />
             </div>

@@ -17,7 +17,9 @@ const api = {
       return (): void => {
         ipcRenderer.removeListener(IPC.agent.event, listener)
       }
-    }
+    },
+    abort: (conversationId: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.agent.abort, conversationId)
   },
   scope: {
     list: (): Promise<Scope[]> => ipcRenderer.invoke(IPC.session.scope.list)

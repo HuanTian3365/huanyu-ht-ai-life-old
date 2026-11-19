@@ -19,6 +19,7 @@ export default function ChatIndex(): React.JSX.Element {
           isSending={chat.isSending}
           error={chat.error}
           onSend={chat.send}
+          onAbort={chat.abort}
         />
       </div>
     </div>

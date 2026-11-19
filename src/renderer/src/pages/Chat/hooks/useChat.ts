@@ -12,6 +12,8 @@ export interface UseChatResult {
   error: string | null
   /** 发一条用户消息，真正的回复通过 agent 事件推回来 */
   send: (text: string) => Promise<void>
+  /** 停止当前对话的生成 */
+  abort: () => Promise<void>
 }
 
 /**
@@ -166,11 +168,18 @@ export function useChat(conversationId: string | null): UseChatResult {
     }
   }
 
+  async function abort(): Promise<void> {
+    if (conversationId === null) return
+    await agentApi.abort(conversationId)
+    // 注意：这里不 setIsSending(false)
+  }
+
   return {
     messages,
     isLoading,
     isSending,
     error,
-    send
+    send,
+    abort
   }
 }
