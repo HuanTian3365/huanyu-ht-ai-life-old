@@ -18,7 +18,7 @@ export default function MessageItem({ message }: Props): React.JSX.Element {
   if (message.role === 'system') {
     return (
       <div className="text-center text-xs text-muted-foreground">
-        <MessageBlocks blocks={message.content} />
+        <MessageBlocks blocks={message.content} role={message.role} />
       </div>
     )
   }
@@ -32,7 +32,7 @@ export default function MessageItem({ message }: Props): React.JSX.Element {
         {isTool && <div className="text-xs text-muted-foreground">工具结果</div>}
         <Bubble align={isUser ? 'end' : 'start'} variant={isUser ? 'muted' : 'outline'}>
           <BubbleContent className={isTool ? 'font-mono text-sm' : undefined}>
-            <MessageBlocks blocks={message.content} />
+            <MessageBlocks blocks={message.content} role={message.role} />
           </BubbleContent>
         </Bubble>
         <MessageFooter className={isUser ? 'px-0 flex gap-2 flex-row-reverse' : 'px-0 flex gap-2'}>
