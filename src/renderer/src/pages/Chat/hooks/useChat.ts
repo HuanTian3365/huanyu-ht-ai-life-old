@@ -1,4 +1,5 @@
 import { sessionApi, agentApi } from '@renderer/lib/ipc'
+import { applyAgentEvent } from '@renderer/lib/chat'
 import type { ChatMessage } from '@shared/types/messages'
 import { useEffect, useRef, useState } from 'react'
 
@@ -17,18 +18,9 @@ export interface UseChatResult {
 }
 
 /**
- * 把增量文本拼到已有 content 上。
- * 单独写一个函数而不是内联断言，是因为 content 可能是空数组，
- * 直接 (content[0] as {text:string}).text 在空数组上会抛错。
+ * 单个对话的状态编排：加载历史、订阅事件、发送、中断。
+ * 「事件怎么改消息列表」的规则在 lib/chat.ts 的 applyAgentEvent 里，这里只做转发。
  */
-function appendDelta(content: ChatMessage['content'], delta: string): ChatMessage['content'] {
-  const first = content[0]
-  if (first !== undefined && first.type === 'text') {
-    return [{ type: 'text', text: first.text + delta }]
-  }
-  return [{ type: 'text', text: delta }]
-}
-
 export function useChat(conversationId: string | null): UseChatResult {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -87,61 +79,7 @@ export function useChat(conversationId: string | null): UseChatResult {
     const off = agentApi.onEvent((event) => {
       // 不是当前对话的事件一律丢弃（另一个对话的流可能还在跑）
       if (event.conversationId !== conversationId) return
-
-      switch (event.type) {
-        case 'user-message':
-          // 去重：切对话时 listMessages 可能已经拉到了这条，
-          // 事件晚到就会重复 append
-          setMessages((prev) =>
-            prev.some((m) => m.id === event.message.id) ? prev : [...prev, event.message]
-          )
-          break
-
-        case 'assistant-start':
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: event.messageId,
-              conversationId: event.conversationId,
-              // 占位消息还没落库，拿不到真 seq。
-              // 用最大值垫底，任何按 seq 排序的地方它都排最后；
-              // assistant-end 会用库里那条整条替换，seq 自动归位。
-              seq: Number.MAX_SAFE_INTEGER,
-              role: 'assistant',
-              content: [{ type: 'text', text: '' }],
-              status: 'done',
-              toolCallId: null,
-              metadata: null,
-              createdAt: Date.now()
-            }
-          ])
-          break
-
-        case 'assistant-delta':
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === event.messageId ? { ...m, content: appendDelta(m.content, event.text) } : m
-            )
-          )
-          break
-
-        case 'assistant-end':
-          setMessages((prev) => {
-            // 找到占位消息就整条替换成库里的真身（含真 seq / metadata）
-            const exists = prev.some((m) => m.id === event.messageId)
-            if (exists) {
-              return prev.map((m) => (m.id === event.messageId ? event.message : m))
-            }
-            // 找不到说明中途切走又切回来了，占位消息已经被 listMessages 覆盖掉。
-            // 直接追加，保证最终能看到这条消息。
-            return [...prev, event.message]
-          })
-          break
-
-        case 'title':
-          // 标题由 useSessionList 负责，这里不处理
-          break
-      }
+      setMessages((prev) => applyAgentEvent(prev, event))
     })
 
     // 返回的取消订阅函数直接交给 effect 的 cleanup

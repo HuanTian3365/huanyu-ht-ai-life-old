@@ -1,28 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Scope, Workspace } from '@shared/types/db'
-import { dialogApi, sessionApi } from '@renderer/lib/ipc'
+import { agentApi, dialogApi, sessionApi } from '@renderer/lib/ipc'
+import { buildSections } from '@renderer/lib/session'
+import type { ScopeSection } from '@renderer/lib/session'
 import { useNavigate } from 'react-router'
-import { agentApi } from '@renderer/lib/ipc'
-
-/** 一个工作区下的对话分组；默认分组（未分组）也占一个位置 */
-export interface ConversationGroup {
-  /** 分组唯一标识，直接用工作区记录 id；默认分组为 '<scopeId>:ungrouped' */
-  key: string
-  title: string
-  /** 该分组对应的工作区 id；默认分组为 null（未分组对话的 workspace_id 就是 NULL） */
-  workspaceId: string | null
-  /** 是否为默认分组（未分组）：不可删、不可改名、永远排在同级别最后 */
-  isDefault: boolean
-  /** 展开状态 */
-  isOpen: boolean
-  conversations: Conversation[]
-}
-
-/** 一个归属分区（侧栏的顶层分区） */
-export interface ScopeSection {
-  scope: Scope
-  groups: ConversationGroup[]
-}
 
 export interface UseWorkspaceListResult {
   sections: ScopeSection[]
@@ -36,6 +17,8 @@ export interface UseWorkspaceListResult {
 /**
  * 工作区与对话列表的唯一状态源。
  * 必须只调用一次（放在 Sidebar），通过 props 往下传，否则各处会各持一份状态。
+ *
+ * 树状派生在 lib/session.ts 的 buildSections 里，这里只管状态与副作用。
  */
 export function useSessionList(): UseWorkspaceListResult {
   const navigate = useNavigate()
@@ -75,6 +58,7 @@ export function useSessionList(): UseWorkspaceListResult {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
   }, [refresh])
+
   /**
    * 订阅标题更新：core 在首轮对话后会把新标题推过来。
    * 只更新这一条，不 refresh()——全量重拉三次 IPC 只为改一个字段，太重。
@@ -127,44 +111,11 @@ export function useSessionList(): UseWorkspaceListResult {
     }
   }, [])
 
-  /**
-   * 树状结构
-   * 派生：按归属分区 → 区内按工作区分组 → 默认分组（未分组）永远垫底
-   */
-  const sections = useMemo<ScopeSection[]>(() => {
-    return scopes.map((scope) => {
-      // 普通工作区：顺序由 listWorkspaces 给出，这里不再排
-      const groups: ConversationGroup[] = workspaces
-        .filter((workspace) => workspace.scopeId === scope.id && !workspace.defaultFlag)
-        .map((workspace) => ({
-          key: workspace.id,
-          title: workspace.title,
-          workspaceId: workspace.id,
-          isDefault: false,
-          isOpen: workspace.openStatus,
-          conversations: conversations.filter((c) => c.workspaceId === workspace.id)
-        }))
-
-      // 默认分组（未分组）最后 push，所以永远排在同级别末尾
-      const virtual = workspaces.find(
-        (workspace) => workspace.scopeId === scope.id && workspace.defaultFlag
-      )
-      if (virtual !== undefined) {
-        groups.push({
-          key: virtual.id,
-          title: virtual.title,
-          workspaceId: null, // 未分组对话的 workspace_id 是 NULL，不指向这条记录
-          isDefault: true,
-          isOpen: virtual.openStatus,
-          conversations: conversations.filter(
-            (c) => c.workspaceId === null && c.scopeId === scope.id
-          )
-        })
-      }
-
-      return { scope, groups }
-    })
-  }, [scopes, workspaces, conversations])
+  /** 树状结构：三段扁平数据交给纯函数派生 */
+  const sections = useMemo<ScopeSection[]>(
+    () => buildSections(scopes, workspaces, conversations),
+    [scopes, workspaces, conversations]
+  )
 
   return {
     sections,

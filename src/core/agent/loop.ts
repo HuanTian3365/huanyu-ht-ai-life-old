@@ -1,13 +1,17 @@
+import { randomUUID } from 'node:crypto'
+import type { AgentEvent } from '../../shared/types/agents'
+import type { MessageUsage } from '../../shared/types/messages'
 import { getRepository } from '../db'
 import { getModel } from '../llm/model'
+import { extractText } from '../llm/content'
 import { buildContext } from '../memory/build'
 import { toProviderMessages } from './projection'
-import type { AgentEvent } from '../../shared/types/agents'
-import { randomUUID } from 'node:crypto'
-import type { MessageUsage } from '../../shared/types/messages'
-import { HumanMessage, SystemMessage } from '@langchain/core/messages'
-import type { DbRepository } from '../db/service/types'
+import { generateTitle } from './title'
 
+/**
+ * 一轮对话：落用户消息 → 流式调用模型 → 落助手消息。
+ * 只做编排，具体工具都在兄弟文件里（projection / title / llm/content）。
+ */
 export async function sendMessage(
   conversationId: string,
   text: string,
@@ -89,7 +93,8 @@ export async function sendMessage(
       message: assistantMessage
     })
     if (history.length === 1) {
-      void generateTitle(conversationId, text, reply, emit, repo)
+      // 不 await：标题生成要再调一次模型，等它会让 send 晚返回
+      void generateTitle(conversationId, text, reply, emit)
     }
   } catch (err) {
     // 路径 B：provider 抛了 AbortError
@@ -127,55 +132,5 @@ export async function sendMessage(
       metadata: { model: process.env.API_MODEL }
     })
     emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: abortedMessage })
-  }
-}
-
-/** langchain 的 content 可能是字符串，也可能是 block 数组 */
-function extractText(content: unknown): string {
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return ''
-
-  const parts: string[] = []
-  for (const block of content) {
-    if (typeof block === 'string') {
-      parts.push(block)
-      continue
-    }
-    if (block !== null && typeof block === 'object') {
-      const record = block as Record<string, unknown>
-      if (record.type === 'text' && typeof record.text === 'string') {
-        parts.push(record.text)
-      }
-    }
-  }
-  return parts.join('\n')
-}
-
-/**
- * 用首轮问答生成对话标题。
- * 失败静默：标题是锦上添花，不能因为它影响对话本身。
- */
-async function generateTitle(
-  conversationId: string,
-  userText: string,
-  assistantText: string,
-  emit: (event: AgentEvent) => void,
-  repo: DbRepository
-): Promise<void> {
-  try {
-    const model = await getModel()
-    const res = await model.invoke([
-      new SystemMessage('用不超过 10 个字概括这段对话的主题，只输出标题本身，不要引号、不要句号'),
-      // 助手回复截断到 500 字：标题只需要主题，不需要全文
-      new HumanMessage(`用户：${userText}\n助手：${assistantText.slice(0, 500)}`)
-    ])
-
-    const title = extractText(res.content).replace(/\s+/g, ' ').trim().slice(0, 20)
-    if (title.length === 0) return
-
-    await repo.updateConversationTitle(conversationId, title)
-    emit({ type: 'title', conversationId, title })
-  } catch {
-    // 静默
   }
 }

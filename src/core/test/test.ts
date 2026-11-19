@@ -6,19 +6,68 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
+import { parseBlocks, parseBlocksFromText } from '../message/blocks'
 import { toProviderMessages } from '../agent/projection'
 import { buildContext } from '../memory/build'
 import { AIMessage, ToolMessage } from 'langchain'
-import type { ChatMessage } from '../../shared/types/messages'
+import type { ChatMessage, ContentBlock } from '../../shared/types/messages'
 
 /** 打印一条通过的检查项 */
 function ok(name: string): void {
   console.log(`  ✓ ${name}`)
 }
 
+/** 取 block 的降级标识，方便断言 */
+function rawTypeOf(block: ContentBlock): string {
+  return block.type === 'unknown' ? block.rawType : `<${block.type}>`
+}
+
 /* ==================== 一、block 解析（纯函数） ==================== */
-/* ==================== 四、上下文组装 ==================== */
-console.log('\n[4] projection / buildContext')
+console.log('\n[1] parseBlocks / parseBlocksFromText')
+
+// 空值给空数组，不是降级成 unknown——库里 content 为空是合法的
+assert.deepEqual(parseBlocks(null), [])
+assert.deepEqual(parseBlocks(undefined), [])
+
+// 整个字段不是数组：降级成一个 unknown，raw 保留原值便于排查
+const notArray = parseBlocks('oops')
+assert.equal(notArray.length, 1)
+assert.equal(rawTypeOf(notArray[0]), '<not-array>')
+assert.equal((notArray[0] as { raw: unknown }).raw, 'oops')
+
+// 数组里逐个校验：坏一个不影响其他的
+const dirty = parseBlocks([
+  { type: 'text', text: '正常' },
+  'a string',
+  null,
+  { noType: true },
+  { type: 42 },
+  { type: 'future-type', foo: 1 }
+])
+assert.equal(dirty.length, 6)
+assert.deepEqual(dirty[0], { type: 'text', text: '正常' })
+assert.equal(rawTypeOf(dirty[1]), '<not-object>')
+assert.equal(rawTypeOf(dirty[2]), '<not-object>')
+assert.equal(rawTypeOf(dirty[3]), '<missing>')
+assert.equal(rawTypeOf(dirty[4]), '<invalid-type>')
+// 未知但合法的 type 保留原值：以后加新 block 时，界面能显示到底是哪一种
+assert.equal(rawTypeOf(dirty[5]), 'future-type')
+ok('脏数据降级：非数组 / 非对象 / 缺 type / type 非字符串 / 未知 type')
+
+// JSON 解码失败不抛，降级成 unknown 并保留原文
+const broken = parseBlocksFromText('{ not json')
+assert.equal(broken.length, 1)
+assert.equal(rawTypeOf(broken[0]), '<invalid-json>')
+assert.equal((broken[0] as { raw: unknown }).raw, '{ not json')
+
+// 正常 JSON 走通
+assert.deepEqual(parseBlocksFromText('[{"type":"text","text":"hi"}]'), [
+  { type: 'text', text: 'hi' }
+])
+ok('parseBlocksFromText：解码失败降级、正常 JSON 解析')
+
+/* ==================== 二、上下文组装 ==================== */
+console.log('\n[2] projection / buildContext')
 
 const history: ChatMessage[] = [
   {
@@ -84,3 +133,5 @@ assert.deepEqual((provider[1] as AIMessage).tool_calls?.[0], {
 assert.equal(provider[2].getType(), 'tool')
 assert.equal((provider[2] as ToolMessage).tool_call_id, 'call_1')
 ok('role 映射、tool-call 转换、空消息跳过')
+
+console.log('')

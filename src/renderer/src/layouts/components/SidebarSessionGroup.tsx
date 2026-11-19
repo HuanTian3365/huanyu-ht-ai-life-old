@@ -13,7 +13,7 @@ import {
   SidebarMenuSubItem
 } from '@renderer/components/ui/sidebar'
 import SidebarSessionItem from './SidebarSessionItem'
-import { ConversationGroup } from '@renderer/hooks/useSessionList'
+import type { ConversationGroup } from '@renderer/lib/session'
 
 interface Props {
   /** 分组信息 */
