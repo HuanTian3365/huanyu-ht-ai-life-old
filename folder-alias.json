@@ -112,5 +112,8 @@
     },
     "src/renderer/src/lib/agentEvent.ts": {
         "description": "事件同步到消息列表"
+    },
+    "src/core/tools": {
+        "description": "工具"
     }
 }

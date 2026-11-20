@@ -27,3 +27,15 @@ export type { ModelSpec } from './llm/catalog'
 export { buildContext } from './memory/build'
 
 export { parseBlocks, parseBlocksFromText, KNOWN_BLOCK_TYPES } from './message/blocks'
+
+export {
+  registerTool,
+  unregisterTool,
+  getTool,
+  getToolMeta,
+  listTools,
+  activeTools,
+  registerBuiltinTools,
+  clearTools
+} from './agent/tools'
+export type { ToolMeta } from './agent/tools'

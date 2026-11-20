@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
-import { closeDb, openDb } from '../core'
+import { closeDb, openDb, registerBuiltinTools } from '../core'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -53,6 +53,8 @@ app.whenReady().then(() => {
   // 初始化数据库
   // TODO: 后期优化文件路径
   openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
+  // 注册内置工具
+  registerBuiltinTools()
   // 通过注册中心给ipc添加事件
   mount(ipcMain)
   // 创建窗口
