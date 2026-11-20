@@ -24,4 +24,15 @@ export interface DbRepository {
   listMessages(conversationId: string): Promise<ChatMessage[]>
   /** 追加一条消息，返回落库后的完整记录（含 id / seq / createdAt） */
   appendMessage(conversationId: string, input: NewMessageInput): Promise<ChatMessage>
+  /** 读某对话的摘要状态（v5 建表时就有这三个字段，一直没用） */
+  getConversationSummary(conversationId: string): Promise<{
+    summary: string | null
+    cursor: number | null
+    tokens: number | null
+  }>
+  /** 写摘要状态；cursor 是「已压到哪条 message.seq」 */
+  updateConversationSummary(
+    id: string,
+    input: { summary: string; cursor: number; tokens: number }
+  ): Promise<void>
 }

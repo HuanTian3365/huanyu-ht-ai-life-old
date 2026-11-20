@@ -13,6 +13,8 @@ import { activeTools } from './tools'
 import { executeToolCall } from './tools/execute'
 import { createRepeatGuard } from './repeatGuard'
 import { appendAgentLog } from './log'
+import { maybeCompact } from '@core/memory/compress'
+import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@core/llm/catalog'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
  *
@@ -90,8 +92,24 @@ export async function sendMessage(
 
       // 每步重读历史，不维护内存数组——工具结果刚落库，这一读就拿到
       const history = await repo.listMessages(conversationId)
-      const messages = toLangchainMessages(buildContext(history))
-
+      // 压力检测：超阈值先压一次（原文不删，只推进 cursor）
+      const spec = findModelSpec(process.env.API_MODEL)
+      let contextSummary: { text: string; cursor: number | null } | undefined
+      if (spec !== undefined) {
+        const outcome = await maybeCompact(
+          conversationId,
+          history,
+          compactionTriggerTokens(spec),
+          compactionKeepTokens(spec)
+        )
+        if (outcome.summary !== null) {
+          contextSummary = { text: outcome.summary, cursor: outcome.cursor }
+        }
+      } else {
+        // 模型没登记：不做压缩，但要留痕，免得「为什么她突然开始忘事」查不出来
+        console.warn(`[compact] 模型 ${process.env.API_MODEL} 不在 catalog 里，跳过压缩`)
+      }
+      const messages = toLangchainMessages(buildContext(history, contextSummary))
       const assistantId = randomUUID()
       stepState.messageId = assistantId
       stepState.persisted = false

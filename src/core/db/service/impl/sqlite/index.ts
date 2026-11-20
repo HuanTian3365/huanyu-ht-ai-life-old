@@ -3,6 +3,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { DbRepository } from '@core/db/service/types'
+import { DEFAULT_SCOPE_ID } from '@core/db/init/data'
 import { toConversation, toMessage, toScope, toWorkspace } from './converter'
 import type { Row } from './converter'
 import { nextConversationSortIndex } from './utils'
@@ -33,7 +34,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
         Row | undefined
       if (existing !== undefined) return toWorkspace(existing)
 
-      const scopeId = 'admin'
+      const scopeId = DEFAULT_SCOPE_ID
       // 只统计普通工作区，虚拟分组的 sort_index 不参与
       const { n: sortIndex } = db
         .prepare(
@@ -67,7 +68,7 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
 
     async createConversation(workspaceId) {
       // scope_id 从所属工作区继承；未分组时用 admin
-      let scopeId: string = 'admin'
+      let scopeId: string = DEFAULT_SCOPE_ID
       if (workspaceId !== null) {
         const ws = db.prepare('SELECT scope_id FROM hy_workspace WHERE id = ?').get(workspaceId) as
           { scope_id: string } | undefined
@@ -125,6 +126,25 @@ export function createSqliteRepository(db: DatabaseSync): DbRepository {
       )
       db.prepare('UPDATE hy_conversation SET updated_at = ? WHERE id = ?').run(now, conversationId)
       return toMessage(db.prepare('SELECT * FROM hy_message WHERE id = ?').get(id) as Row)
+    },
+    async getConversationSummary(conversationId: string) {
+      const row = db
+        .prepare('SELECT summary, summary_cursor, summary_tokens FROM hy_conversation WHERE id = ?')
+        .get(conversationId) as
+        | { summary: string | null; summary_cursor: number | null; summary_tokens: number | null }
+        | undefined
+      if (row === undefined) return { summary: null, cursor: null, tokens: null }
+      return {
+        summary: row.summary ?? null,
+        cursor: row.summary_cursor ?? null,
+        tokens: row.summary_tokens ?? null
+      }
+    },
+
+    async updateConversationSummary(id, input) {
+      db.prepare(
+        'UPDATE hy_conversation SET summary = ?, summary_cursor = ?, summary_tokens = ?, updated_at = ? WHERE id = ?'
+      ).run(input.summary, input.cursor, input.tokens, Date.now(), id)
     }
   }
 }

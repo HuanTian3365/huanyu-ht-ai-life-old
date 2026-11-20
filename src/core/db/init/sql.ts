@@ -2,7 +2,7 @@
  * 当前DDL版本
  * 修改SQL语句时，请务必更新此版本号
  */
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 /** 建表语句 */
 export const DDL = `
 -- 元信息（schema 版本、以后的杂项开关）
