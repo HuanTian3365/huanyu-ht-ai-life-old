@@ -12,6 +12,7 @@ import { generateTitle } from './title'
 import { activeTools } from './tools'
 import { executeToolCall } from './tools/execute'
 import { createRepeatGuard } from './repeatGuard'
+import { appendAgentLog } from './log'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
  *
@@ -77,6 +78,11 @@ export async function sendMessage(
     partial: ''
   }
 
+  /** 每步的原始模型输出，整轮结束后一次性落盘（排查用，见 log.ts） */
+  const rawSteps: unknown[] = []
+  /** 落盘用的错误信息，finally 里要用 */
+  let logError: string | undefined
+
   try {
     for (let step = 1; ; step += 1) {
       // 上一轮已完整落库，这里再停没有半截内容，不落 aborted（否则界面多一个空气泡）
@@ -114,6 +120,15 @@ export async function sendMessage(
           }
         }
       }
+
+      // 记录这一步的原始输出：provider 原样字段，排查「只思考不回复」这类问题靠它
+      rawSteps.push({
+        step,
+        content: aggregate?.content ?? null,
+        tool_calls: aggregate?.tool_calls ?? [],
+        additional_kwargs: aggregate?.additional_kwargs ?? {},
+        response_metadata: aggregate?.response_metadata ?? {}
+      })
 
       // 路径 A：流正常结束但用户已点停止 —— 这里有半截内容，要落 aborted
       if (isAborted()) {
@@ -217,6 +232,7 @@ export async function sendMessage(
       }
     }
   } catch (err) {
+    logError = err instanceof Error ? err.message : String(err)
     // 路径 B：模型接口抛了 AbortError
     if (isAborted()) {
       if (stepState.persisted) return
@@ -244,6 +260,9 @@ export async function sendMessage(
       message: errorMessage
     })
     throw err
+  } finally {
+    // 整轮结束后把原始输出追加到 log/log.txt；写失败不影响对话（appendAgentLog 内部吞错）
+    await appendAgentLog({ conversationId, steps: rawSteps, error: logError })
   }
 
   /**
