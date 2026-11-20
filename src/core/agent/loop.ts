@@ -9,8 +9,6 @@ import { toLangchainMessages } from '@core/message/toLangchain'
 import { generateTitle } from './title'
 import { executeToolCall } from '@core/tools/execute'
 import { appendAgentLog } from '@core/log'
-import { maybeCompact } from '@core/memory/compact'
-import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@core/llm/catalog'
 import initLoop from './init'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
@@ -54,69 +52,90 @@ export async function sendMessage(
     emit
   })
 
-  /**
-   * 当前这一步的中间状态。
-   * 放对象里而不是 let 变量：catch 需要读它，而 let 变量会被
-   * no-useless-assignment 判成「赋值后没有被读」。
-   */
-  const stepState: { messageId?: string; persisted: boolean; partial: string } = {
+  /** 每轮Agent的状态 */
+  const stepState: {
+    /** 当前消息ID */
+    messageId?: string
+    /** 消息是否已保存到数据库 */
+    persisted: boolean
+    /** Agent回复内容 */
+    partial: string
+  } = {
     persisted: false,
     partial: ''
   }
 
-  /** 每步的原始模型输出，整轮结束后一次性落盘（排查用，见 log.ts） */
-  const rawSteps: unknown[] = []
-
   /** 落盘用的错误信息，finally 里要用 */
   let logError: string | undefined
 
-  try {
-    for (let step = 1; ; step += 1) {
-      // 上一轮已完整落库，这里再停没有半截内容，不落 aborted（否则界面多一个空气泡）
-      if (isAborted()) return
+  /** 每步的原始模型输出debug使用 */
+  const rawSteps: unknown[] = []
 
-      // 每步重读历史，不维护内存数组——工具结果刚落库，这一读就拿到
+  try {
+    // 进入Loop,直至用户中断或者Agent完成回复
+    for (let step = 1; ; step += 1) {
+      // 用户中断对话就结束
+      if (isAborted()) return
+      // 获取对话历史
       const history = await repo.listMessages(conversationId)
-      // 压力检测：超阈值先压一次（原文不删，只推进 cursor）
-      const spec = findModelSpec(process.env.API_MODEL)
-      let contextSummary: { text: string; cursor: number | null } | undefined
-      if (spec !== undefined) {
-        const outcome = await maybeCompact(
-          conversationId,
-          history,
-          compactionTriggerTokens(spec),
-          compactionKeepTokens(spec)
-        )
-        if (outcome.summary !== null) {
-          contextSummary = { text: outcome.summary, cursor: outcome.cursor }
-        }
-      } else {
-        // 模型没登记：不做压缩，但要留痕，免得「为什么她突然开始忘事」查不出来
-        console.warn(`[compact] 模型 ${process.env.API_MODEL} 不在 catalog 里，跳过压缩`)
-      }
-      const messages = toLangchainMessages(buildContext(history, contextSummary))
+
+      /** ====================  压缩上下文  ==================== */ //
+      // // 压力检测：超阈值先压一次（原文不删，只推进 cursor）
+      // const spec = findModelSpec(process.env.API_MODEL)
+      // let contextSummary: { text: string; cursor: number | null } | undefined
+      // if (spec !== undefined) {
+      //   const outcome = await maybeCompact(
+      //     conversationId,
+      //     history,
+      //     compactionTriggerTokens(spec),
+      //     compactionKeepTokens(spec)
+      //   )
+      //   if (outcome.summary !== null) {
+      //     contextSummary = { text: outcome.summary, cursor: outcome.cursor }
+      //   }
+      // } else {
+      //   // 模型没登记：不做压缩，但要留痕，免得「为什么她突然开始忘事」查不出来
+      //   console.warn(`[compact] 模型 ${process.env.API_MODEL} 不在 catalog 里，跳过压缩`)
+      // }
+      // const messages = toLangchainMessages(buildContext(history, contextSummary))
+
+      // 组装上下文
+      const messages = toLangchainMessages(buildContext(history))
+      // 定义消息ID
       const assistantId = randomUUID()
+      // 重置本轮Agent状态
       stepState.messageId = assistantId
       stepState.persisted = false
       stepState.partial = ''
+      // 发送开始消息
       emit({ type: 'assistant-start', conversationId, messageId: assistantId })
 
-      const stream = await model.stream(messages, { signal })
-
+      // 正文
       let reply = ''
+      // 思考
       let reasoning = ''
+      // 原始回复
       let aggregate: AIMessageChunk | undefined
+      // token 用量
       let usage: MessageUsage | undefined
 
+      // 获取模型回复
+      const stream = await model.stream(messages, { signal })
       for await (const chunk of stream) {
-        // 累积完整 chunk：流式下工具调用是分片的 tool_call_chunks，拼完才有完整 args
+        // 拼接原始回复
         aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
+
+        // 拼接思考内容
         reasoning += extractReasoningDelta(chunk)
+
+        // 拼接正文
         const delta = extractText(chunk.content)
         if (delta !== '') {
           reply += delta
           emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
         }
+
+        // 统计 token 用量
         if (chunk.usage_metadata != null) {
           usage = {
             inputTokens: chunk.usage_metadata.input_tokens,
@@ -126,7 +145,7 @@ export async function sendMessage(
         }
       }
 
-      // 记录这一步的原始输出：provider 原样字段，排查「只思考不回复」这类问题靠它
+      // 记录原始输出给log,debug使用
       rawSteps.push({
         step,
         content: aggregate?.content ?? null,
@@ -135,12 +154,13 @@ export async function sendMessage(
         response_metadata: aggregate?.response_metadata ?? {}
       })
 
-      // 路径 A：流正常结束但用户已点停止 —— 这里有半截内容，要落 aborted
+      // 用户中断回复,保存
       if (isAborted()) {
         await finishAborted(assistantId, reply)
         return
       }
 
+      // 获取工具调研
       const toolCalls: ToolCall[] = aggregate?.tool_calls ?? []
 
       // 模型这轮有没有真正产出：思考不算产出
