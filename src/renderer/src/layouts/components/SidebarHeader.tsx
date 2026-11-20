@@ -17,10 +17,10 @@ export default function SidebarHeader({ isLoading, onAddConversation }: Props): 
   return (
     <SidebarHeaderShell className="pb-0">
       <SidebarMenu>
+        {/* Logo */}
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" render={<NavLink to="/setting" end />}>
             <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-              {/* <Command className="size-4" /> */}
               <img className="size-full rounded-lg object-cover" src={iconUrl} alt="幻雨" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
@@ -29,6 +29,7 @@ export default function SidebarHeader({ isLoading, onAddConversation }: Props): 
             </div>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        {/* 新的对话 */}
         <SidebarMenuItem>
           <SidebarMenuButton
             disabled={isLoading}

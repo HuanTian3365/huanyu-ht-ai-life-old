@@ -115,5 +115,38 @@
     },
     "src/core/tools": {
         "description": "工具"
+    },
+    "src/renderer/src/layouts/components/SidebarHeader.tsx": {
+        "description": "顶部"
+    },
+    "src/renderer/src/layouts/components/SidebarFooter.tsx": {
+        "description": "底部"
+    },
+    "src/renderer/src/layouts/components/Sidebar.tsx": {
+        "description": "框架"
+    },
+    "src/renderer/src/layouts/components/SidebarSession.tsx": {
+        "description": "列表"
+    },
+    "src/renderer/src/layouts/components/SidebarSessionHeader.tsx": {
+        "description": "工作区标题"
+    },
+    "src/renderer/src/layouts/components/SidebarSessionItem.tsx": {
+        "description": "对话标题"
+    },
+    "src/renderer/src/layouts/components/SidebarSessionGroup.tsx": {
+        "description": "分组标题"
+    },
+    "src/renderer/src/pages/Chat/components/ChatHeader.tsx": {
+        "description": "头部"
+    },
+    "src/renderer/src/pages/Chat/components/Composer.tsx": {
+        "description": "输入框"
+    },
+    "src/renderer/src/pages/Chat/components/MessageList.tsx": {
+        "description": "对话列表"
+    },
+    "src/renderer/src/pages/Chat/components/MessageItem.tsx": {
+        "description": "对话内容"
     }
 }

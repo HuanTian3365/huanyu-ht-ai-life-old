@@ -32,12 +32,13 @@ export default function SidebarSessionGroup({
 }: Props): React.JSX.Element {
   return (
     <SidebarMenuItem>
-      {/* 受控：展开状态来自 group.isOpen，切换事件在 Root 的 onOpenChange 上 */}
       <Collapsible open={group.isOpen} onOpenChange={(open) => void onToggleOpen(group.key, open)}>
+        {/* 展开状态图标 */}
         <CollapsibleTrigger render={<SidebarMenuButton />}>
           {group.isOpen ? <FolderOpen /> : <Folder />}
           <span className="truncate">{group.title}</span>
         </CollapsibleTrigger>
+        {/* 对话列表 */}
         <CollapsibleContent>
           {group.conversations.length > 0 && (
             <SidebarMenuSub className="mr-0 pr-0">
@@ -50,7 +51,7 @@ export default function SidebarSessionGroup({
           )}
         </CollapsibleContent>
       </Collapsible>
-      {/* action 必须留在 Collapsible 外面，否则点 + 会同时触发折叠 */}
+      {/* 扩展按钮 */}
       {!group.isDefault && (
         <SidebarMenuAction
           title="在此分组新建对话"

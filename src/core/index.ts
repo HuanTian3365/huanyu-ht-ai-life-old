@@ -39,4 +39,3 @@ export {
   clearTools
 } from './agent/tools'
 export type { ToolMeta } from './agent/tools'
-export { recoverDanglingToolCalls } from './db/recover'

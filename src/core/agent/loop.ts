@@ -13,7 +13,7 @@ import { activeTools } from './tools'
 import { executeToolCall } from './tools/execute'
 import { createRepeatGuard } from './repeatGuard'
 import { appendAgentLog } from './log'
-import { maybeCompact } from '@core/memory/compress'
+import { maybeCompact } from '@core/memory/compact'
 import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@core/llm/catalog'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。

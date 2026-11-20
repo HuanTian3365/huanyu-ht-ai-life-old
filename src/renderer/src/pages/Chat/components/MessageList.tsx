@@ -79,7 +79,7 @@ export default function MessageList({
                 <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
               </div>
               <Composer
-                sendStatus={isSending ? 'send' : 'input'}
+                isSending={isSending}
                 onSend={onSend}
                 onInterrupt={() => void onAbort()}
                 onQueue={() => {}}

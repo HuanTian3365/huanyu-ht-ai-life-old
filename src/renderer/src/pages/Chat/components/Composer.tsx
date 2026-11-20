@@ -17,10 +17,10 @@ import {
 } from '@renderer/components/ui/input-group'
 import { useState } from 'react'
 import { Button } from '@renderer/components/ui/button'
-import { ChatSendStatus } from '../type'
 
 interface Props {
-  sendStatus: ChatSendStatus
+  /** 发生状态 true:发送中 false:等待输入 */
+  isSending: boolean
   onSend: (value: string) => Promise<boolean>
   onQueue: (value: string) => void
   onInterrupt: () => void
@@ -30,7 +30,7 @@ interface Props {
  * TODO: 11-17: 发送按钮连击保护,防止快速点击
  */
 export default function Composer({
-  sendStatus,
+  isSending,
   onSend,
   onQueue,
   onInterrupt
@@ -40,7 +40,7 @@ export default function Composer({
   const [effort, setEffort] = useState('medium')
 
   async function handleAction(): Promise<void> {
-    if (sendStatus === 'input') {
+    if (!isSending) {
       const pending = text
       if (pending.trim() === '') return
       // 先清空：agent:send 的 Promise 要等整轮结束才 resolve，不能等它
@@ -111,17 +111,13 @@ export default function Composer({
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
-            disabled={text.length === 0 && sendStatus === 'input'}
+            disabled={text.length === 0 && !isSending}
             onClick={() => void handleAction()}
             type="submit"
             variant="default"
             className="ml-auto rounded-full"
           >
-            {sendStatus === 'input' || (sendStatus === 'send' && text.length > 0) ? (
-              <ArrowUpIcon />
-            ) : (
-              <Square />
-            )}
+            {!isSending || text.length > 0 ? <ArrowUpIcon /> : <Square />}
           </Button>
         </InputGroupAddon>
       </InputGroup>

@@ -3,10 +3,16 @@ import type { Conversation, Group, Workspace } from '@shared/types/db'
 import { agentApi, dialogApi, sessionApi } from '@renderer/lib/ipc'
 import { useNavigate } from 'react-router'
 
+/**
+ * 侧栏要用的三种形状（下面两个接口 + 这个返回类型）与文件末尾的 buildWorkspaceSections 是一套，
+ * 故意留在同一个文件里：它们只服务 useSessionList 这一个数据源，没有第二个生产者；
+ * 为独享的纯函数单开 lib 文件，只会让「数据怎么变成树」多一次跳转。
+ * SidebarSession / SidebarSessionGroup 只从这里取类型，不另外复制一份。
+ */
 export interface UseWorkspaceListResult {
   /** 侧栏要显示的树状结构：工作区 → 分组 → 对话 */
   sections: WorkspaceSection[]
-  /** 第一次加载时为 true */
+  /** 首次加载时为 true；后续 refresh 只会在结束时置 false，不会重新变 true */
   isLoading: boolean
   /** 错误信息 */
   error: string | null
@@ -20,7 +26,12 @@ export interface UseWorkspaceListResult {
 
 /** 一个工作区下的分组节点；默认分组（未分组）也占一个位置 */
 export interface GroupNode {
-  /** 分组唯一标识，直接用分组记录 id；默认分组为 '<workspaceId>:ungrouped' */
+  /**
+   * 分组唯一标识，直接用分组记录 id；默认分组为 '<workspaceId>:ungrouped'。
+   * 同时当 React key 和「切换展开」的入参，所以必须是库里真实存在的分组 id：
+   * setGroupOpen 按 id 更新，传一个只在渲染层存在的虚拟 key 会静默更新 0 行，
+   * 界面上表现为「点了没反应」，且不会报错。
+   */
   key: string
   title: string
   /** 该分组 id；默认分组传 null（未分组对话的 group_id 就是 NULL） */
@@ -80,11 +91,13 @@ export function useSessionList(): UseWorkspaceListResult {
 
   // 第一次打开时拉取侧边栏数据
   useEffect(() => {
+    // 这条规则以为下面会同步改状态；refresh 里第一个 setState 在 await 之后，实际不会
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh()
   }, [refresh])
 
-  // 监听标题更新时间
+  // 标题更新：core 在第一轮聊完后把新标题推过来。
+  // 只改这一条的标题，不整个重新加载——为了一个字段重拉三张表，不划算。
   useEffect(() => {
     const off = agentApi.onEvent((event) => {
       if (event.type !== 'title') return
@@ -113,7 +126,11 @@ export function useSessionList(): UseWorkspaceListResult {
     [navigate, refresh]
   )
 
-  /** 分组展开状态切换 */
+  /**
+   * 分组展开状态切换。
+   * 先改界面让它立刻有反应，再后台存库；存失败就翻回来并报错。
+   * 不整个重新加载——折叠是常做的事，每次都重拉列表太浪费。
+   */
   const toggleGroupOpen = useCallback(async (id: string, open: boolean): Promise<void> => {
     const flip = (target: boolean): void => {
       setGroups((prev) => prev.map((g) => (g.id === id ? { ...g, openStatus: target } : g)))

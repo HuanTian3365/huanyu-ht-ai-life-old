@@ -45,7 +45,28 @@ export function parseBlocks(raw: unknown): ContentBlock[] {
     return [{ type: 'unknown', rawType: '<not-array>', raw }]
   }
 
-  return raw.map(toBlock)
+  return raw.map(
+    //  * 校验单个 block。逐层判断，任何一层不合法就降级成 unknown，并把原始数据塞进 raw 备查。
+    (item: unknown): ContentBlock => {
+      if (typeof item !== 'object' || item === null) {
+        return { type: 'unknown', rawType: '<not-object>', raw: item }
+      }
+
+      const type = (item as Record<string, unknown>).type
+
+      if (type === undefined) {
+        return { type: 'unknown', rawType: '<missing>', raw: item }
+      }
+      if (typeof type !== 'string') {
+        return { type: 'unknown', rawType: '<invalid-type>', raw: item }
+      }
+      if (!KNOWN_BLOCK_TYPES.has(type)) {
+        return { type: 'unknown', rawType: type, raw: item }
+      }
+
+      return item as ContentBlock
+    }
+  )
 }
 
 /**
@@ -65,28 +86,4 @@ export function parseBlocksFromText(text: string): ContentBlock[] {
   } catch {
     return [{ type: 'unknown', rawType: '<invalid-json>', raw: text }]
   }
-}
-
-/**
- * 校验单个 block。
- * 逐层判断，任何一层不合法就降级成 unknown，并把原始数据塞进 raw 备查。
- */
-function toBlock(item: unknown): ContentBlock {
-  if (typeof item !== 'object' || item === null) {
-    return { type: 'unknown', rawType: '<not-object>', raw: item }
-  }
-
-  const type = (item as Record<string, unknown>).type
-
-  if (type === undefined) {
-    return { type: 'unknown', rawType: '<missing>', raw: item }
-  }
-  if (typeof type !== 'string') {
-    return { type: 'unknown', rawType: '<invalid-type>', raw: item }
-  }
-  if (!KNOWN_BLOCK_TYPES.has(type)) {
-    return { type: 'unknown', rawType: type, raw: item }
-  }
-
-  return item as ContentBlock
 }

@@ -1,14 +1,16 @@
 import { sessionApi, agentApi } from '@renderer/lib/ipc'
-import type { ChatMessage } from '@shared/types/messages'
 import { useEffect, useRef, useState } from 'react'
+import type { ChatMessage } from '@shared/types/messages'
+import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 
 export interface UseChatResult {
   /** 当前对话的消息，按顺序排好 */
   messages: ChatMessage[]
   /** 第一次加载、或者刚切换对话时为 true */
   isLoading: boolean
-  /** 正在发送（输入框按钮据此在「发送」和「停止」之间切换） */
+  /** 发生状态 true:发送中 false:等待输入 */
   isSending: boolean
+  /** 错误信息 */
   error: string | null
   /** 发一条消息。回复不从这里返回，而是通过事件一条条推过来 */
   send: (text: string) => Promise<boolean>
@@ -16,30 +18,29 @@ export interface UseChatResult {
   abort: () => Promise<void>
 }
 
-/**
- * 一个对话的全部状态：消息列表、发送中、错误、发送、停止。
- * 事件怎么改消息列表，写在 lib/agentEvent.ts 里，这里只负责订阅和转发。
- */
+/** 一个对话的全部状态：消息列表、发送中、错误、发送、停止 */
 export function useChat(conversationId: string | null): UseChatResult {
+  // 消息列表|加载状态|发送中|错误
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  /** 记下当前是哪个对话，异步操作回来后用它判断用户有没有切走 */
+  /** 当前对话,异步操作后判断用户是否切对话 */
   const currentIdRef = useRef(conversationId)
 
+  // 监听会话ID变动
   useEffect(() => {
     currentIdRef.current = conversationId
   }, [conversationId])
 
+  // 切换对话时重新加载
   useEffect(() => {
     let cancelled = false
-
+    // 加载历史消息记录
     async function load(): Promise<void> {
       setMessages([])
-      // 切换对话时把发送状态清掉。
-      // 上一个对话可能还在生成，但它结束时不会去动新对话的状态，所以这里要手动清
+      // 切换对话时把发送状态清掉,上一个对话可能还在生成，但它结束时不会去动新对话的状态，所以这里要手动清
       setIsSending(false)
 
       if (conversationId == null) {
@@ -67,17 +68,14 @@ export function useChat(conversationId: string | null): UseChatResult {
         if (!cancelled) setIsLoading(false)
       }
     }
-
     void load()
-
     return () => {
       cancelled = true
     }
   }, [conversationId])
 
+  // 订阅Agent输出
   useEffect(() => {
-    // 一进来就订阅，不能等发送时才订阅：
-    // 用户消息一存库就立刻推过来了，晚一步就收不到
     const off = agentApi.onEvent((event) => {
       // 别的对话发来的事件直接忽略（另一个对话可能还在生成）
       if (event.conversationId !== conversationId) return
@@ -89,6 +87,7 @@ export function useChat(conversationId: string | null): UseChatResult {
     return off
   }, [conversationId])
 
+  // 发送消息
   async function send(text: string): Promise<boolean> {
     if (conversationId === null) return false
     const targetId = conversationId
@@ -114,6 +113,7 @@ export function useChat(conversationId: string | null): UseChatResult {
     }
   }
 
+  // 中断对话
   async function abort(): Promise<void> {
     if (conversationId === null) return
     await agentApi.abort(conversationId)
@@ -130,7 +130,6 @@ export function useChat(conversationId: string | null): UseChatResult {
   }
 }
 
-import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 /**
  * 把增量文本拼到已有 content 上。
  * 单独写一个函数而不是内联断言，是因为 content 可能是空数组，
@@ -150,7 +149,7 @@ function appendDelta(content: ChatMessage['content'], delta: string): ChatMessag
  * 纯函数：不读 state、不调 setState，可以脱离 React 单独验证。
  * 所有「事件怎么改列表」的规则都收在这里，useChat 只负责订阅和过滤。
  */
-export function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): ChatMessage[] {
+function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): ChatMessage[] {
   switch (event.type) {
     case 'user-message':
       // 去重：切对话时 listMessages 可能已经拉到了这条，事件晚到就会重复 append
@@ -212,7 +211,7 @@ export function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): Cha
  * 把「正在生成中的一轮」做成占位消息接到历史末尾。
  * id 必须用 main 侧那个 messageId，后续 delta 才能接上。
  */
-export function applySnapshot(messages: ChatMessage[], snapshot: ActiveStream): ChatMessage[] {
+function applySnapshot(messages: ChatMessage[], snapshot: ActiveStream): ChatMessage[] {
   if (messages.some((m) => m.id === snapshot.messageId)) return messages
   return [
     ...messages,
