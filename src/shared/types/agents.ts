@@ -1,7 +1,7 @@
-import type { ChatMessage, ContentBlock } from './messages'
+import type { MessageView, ContentBlock } from './messages'
 
 export type AgentEvent =
-  | /** 用户发送消息 */ { type: 'user-message'; conversationId: string; message: ChatMessage }
+  | /** 用户发送消息 */ { type: 'user-message'; conversationId: string; message: MessageView }
   | /** Agent开始调用 */ { type: 'assistant-start'; conversationId: string; messageId: string }
   | /** Agent回推流式 */ {
       type: 'assistant-delta'
@@ -13,7 +13,7 @@ export type AgentEvent =
       type: 'assistant-end'
       conversationId: string
       messageId: string
-      message: ChatMessage
+      message: MessageView
     }
   | /** 标题事件 */ { type: 'title'; conversationId: string; title: string }
   | /** 开始执行一个工具调用 */ {
@@ -26,7 +26,7 @@ export type AgentEvent =
       type: 'tool-end'
       conversationId: string
       toolCallId: string
-      message: ChatMessage
+      message: MessageView
     }
 
 /** 正在生成中的一轮的快照（进程内，应用重启即失效） */

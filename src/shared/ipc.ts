@@ -29,8 +29,8 @@ export const IPC = {
       list: 'session:conversation:list',
       create: 'session:conversation:create',
       message: {
-        list: 'session:conversation:message:list',
-        append: 'session:conversation:message:append'
+        /** 只读：消息由 LangGraph 的 checkpoint 持有，没有「追加」通道 */
+        list: 'session:conversation:message:list'
       }
     }
   },

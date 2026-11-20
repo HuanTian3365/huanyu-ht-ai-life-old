@@ -9,6 +9,7 @@
  * - db/init/sql          ：DDL 与版本号，只有 migrate 用
  * - db/init/data         ：种子数据，只有 migrate 用
  * - db/service/impl/*    ：工厂函数，只有 openDb 内部调用
+ * - graph/state、graph/saver 内部件：只通过 graph/chat 暴露的图与读历史
  * - log                  ：日志设施，core 内部自己用
  * 暴露这些等于允许外部绕过 openDb 自己建库、自己迁移，会绕过 PRAGMA 和幂等保护。
  */
@@ -27,7 +28,7 @@ export { parseBlocks, parseBlocksFromText, KNOWN_BLOCK_TYPES } from './message/b
 // 会话状态：LangGraph checkpoint 取代自建的 hy_message 表
 export { openCheckpointStore, closeCheckpointStore } from './graph/saver'
 export { getChatGraph, listConversationMessages } from './graph/chat'
-export { toChatMessage, toChatMessages } from './message/project'
+export { toChatMessage, toChatMessages } from './message/projection'
 
 export {
   registerTool,

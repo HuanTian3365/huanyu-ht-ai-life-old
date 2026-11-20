@@ -7,13 +7,13 @@ import {
   MessageScroller
 } from '@renderer/components/ui/message-scroller'
 
-import type { ChatMessage } from '@shared/types/messages'
+import type { MessageView } from '@shared/types/messages'
 import clsx from 'clsx'
 import Composer from './Composer'
 import MessageItem from './MessageItem'
 
 interface Props {
-  messages: ChatMessage[]
+  messages: MessageView[]
   isLoading: boolean
   isSending: boolean
   error: string | null

@@ -1,6 +1,5 @@
 import { IPC } from '../../shared/ipc'
 import { getRepository, listConversationMessages } from '../../core'
-import type { NewMessageInput } from '../../shared/types/messages'
 
 export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.session.workspace.list, () => getRepository().listWorkspaces())
@@ -27,14 +26,9 @@ export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
     return getRepository().createConversation(groupId)
   })
 
-  // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message
+  // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message。
+  // 也不提供「追加消息」通道：消息只由图写，渲染层不该能直接往状态里塞。
   ipcMain.handle(IPC.session.conversation.message.list, (_event, conversationId: string) =>
     listConversationMessages(conversationId)
-  )
-
-  ipcMain.handle(
-    IPC.session.conversation.message.append,
-    (_event, conversationId: string, input: NewMessageInput) =>
-      getRepository().appendMessage(conversationId, input)
   )
 }

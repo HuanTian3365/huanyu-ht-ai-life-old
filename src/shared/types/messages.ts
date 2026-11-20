@@ -1,7 +1,22 @@
+/**
+ * 消息相关的共享类型。
+ *
+ * 存储层（LangGraph checkpoint）里存的是 langchain 的 `BaseMessage`；
+ * 这里的 `MessageView` 是**投影出来的界面视图模型**：只保留渲染需要的字段，
+ * 并补上 langchain 没有的概念（`seq`、`status`、error / unknown block）。
+ *
+ * 转换是单向的：`BaseMessage → MessageView`，见 `core/message/projection.ts`。
+ * 不要再出现反方向的转换——消息进图时本来就是 langchain 类型。
+ */
+
 /** 角色 */
 export type MessageRole = 'user' | 'assistant' | 'tool' | 'system'
 
-/** 消息落库时的终态 */
+/**
+ * 消息状态。
+ * 存在消息的 `additional_kwargs.status` 里，跟消息一起被 checkpoint 快照；
+ * 投影时读出来，缺省当 `'done'`。
+ */
 export type MessageStatus = 'done' | 'aborted' | 'error'
 
 /** 步骤阶段 */
@@ -90,35 +105,48 @@ export interface MessageMetadata {
   phase?: MessagePhase
   /** 仅 role === 'tool' 有意义：这次执行是否失败 */
   isError?: boolean
-  /** 仅 role === 'tool' 有意义：TOOL_TIMEOUT / TOOL_OUTCOME_UNKNOWN 等 */
+  /** 仅 role === 'tool' 有意义：失败的错误码，如 TOOL_TIMEOUT / TOOL_NOT_FOUND */
   code?: string
 }
 
-/** 聊天消息 */
-export interface ChatMessage {
-  /** 唯一标识符 */
+/** 一条给界面看的历史消息 */
+export interface MessageView {
+  /**
+   * 唯一标识符。
+   * 来自 langchain 消息的 `id`；它没有时投影兜底成 `会话:序号`，
+   * 保证同一条消息每次投影出来的 id 都一样。
+   */
   id: string
   /** 会话 id */
   conversationId: string
-  /** 会话内单调递增，从 1 起 */
+  /**
+   * 会话内序号，从 1 起。
+   * **派生值**：按 checkpoint 里 messages 数组的顺序现算，不落库。
+   * 界面排序和摘要游标都靠它，所以投影时必须连续。
+   */
   seq: number
   /** 角色 */
   role: MessageRole
   /** 内容块 */
   content: ContentBlock[]
-  /** 状态 */
+  /** 状态：缺省 'done' */
   status: MessageStatus
   /** 仅 role === 'tool'：对应 tool-call block 的 id */
   toolCallId: string | null
-  /** 元数据 */
+  /** 元数据（模型名、用量、阶段） */
   metadata: MessageMetadata | null
-  /** 创建时间，Unix 毫秒 */
+  /** 创建时间，Unix 毫秒；langchain 消息不带时间，目前恒为 0 */
   createdAt: number
 }
 
-/** 追加消息时的输入。id / seq / createdAt 由存储层负责 */
+/**
+ * 追加一条消息时的输入。
+ *
+ * 只给旧的 `hy_message` 存储接口用（目前只剩 seed / 测试脚本在用）；
+ * 正常对话不走这里——消息由 LangGraph 的 checkpointer 落盘。
+ */
 export interface NewMessageInput {
-  /** 不传则由存储层生成；流式场景要先有 id 再落库，所以允许传入 */
+  /** 不传则由存储层生成 */
   id?: string
   role: MessageRole
   content: ContentBlock[]

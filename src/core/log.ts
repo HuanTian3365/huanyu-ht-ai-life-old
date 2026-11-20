@@ -2,7 +2,7 @@
  * 原始模型输出落盘，用来排查问题。
  *
  * 记的是 provider 给的原样字段（content / tool_calls / reasoning_content / usage），
- * 不是我们转换后的 ChatMessage —— 出问题时能直接看出模型到底返回了什么。
+ * 不是我们转换后的 MessageView —— 出问题时能直接看出模型到底返回了什么。
  */
 import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'

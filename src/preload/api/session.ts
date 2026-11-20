@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
 import type { Conversation, Group, Workspace } from '../../shared/types/db'
-import type { ChatMessage, NewMessageInput } from '../../shared/types/messages'
+import type { MessageView } from '../../shared/types/messages'
 
 /**
  * 会话域的三个子域，对应列表三层：工作区 → 分组 → 对话。
@@ -23,10 +23,9 @@ const sessionApi = {
     create: (groupId: string | null): Promise<Conversation> =>
       ipcRenderer.invoke(IPC.session.conversation.create, groupId),
     message: {
-      list: (conversationId: string): Promise<ChatMessage[]> =>
-        ipcRenderer.invoke(IPC.session.conversation.message.list, conversationId),
-      append: (conversationId: string, input: NewMessageInput): Promise<ChatMessage> =>
-        ipcRenderer.invoke(IPC.session.conversation.message.append, conversationId, input)
+      /** 只读：消息存在 LangGraph 的 checkpoint 里，由 core 写入 */
+      list: (conversationId: string): Promise<MessageView[]> =>
+        ipcRenderer.invoke(IPC.session.conversation.message.list, conversationId)
     }
   }
 }

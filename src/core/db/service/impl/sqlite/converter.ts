@@ -1,5 +1,5 @@
 import type { Conversation, Group, Workspace } from '@shared/types/db'
-import type { ChatMessage, MessageMetadata } from '@shared/types/messages'
+import type { MessageView, MessageMetadata } from '@shared/types/messages'
 import { parseBlocksFromText } from '@core/message/blocks'
 
 /** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
@@ -42,15 +42,15 @@ export function toConversation(row: Row): Conversation {
   }
 }
 
-/** 转换行数据为 ChatMessage。content 是 JSON 文本，交给 parseBlocksFromText 解码 */
-export function toMessage(row: Row): ChatMessage {
+/** 转换行数据为 MessageView。content 是 JSON 文本，交给 parseBlocksFromText 解码 */
+export function toMessage(row: Row): MessageView {
   return {
     id: row.id as string,
     conversationId: row.conversation_id as string,
     seq: row.seq as number,
-    role: row.role as ChatMessage['role'],
+    role: row.role as MessageView['role'],
     content: parseBlocksFromText(row.content as string),
-    status: row.status as ChatMessage['status'],
+    status: row.status as MessageView['status'],
     toolCallId: (row.tool_call_id ?? null) as string | null,
     metadata: (row.metadata
       ? (JSON.parse(row.metadata as string) as MessageMetadata)

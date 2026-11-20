@@ -63,7 +63,7 @@ assert.deepEqual(parseBlocksFromText('[{"type":"text","text":"hi"}]'), [
 ])
 ok('parseBlocksFromText：解码失败降级、正常 JSON 解析')
 
-console.log('\n[2] toChatMessage 投影（LangChain 消息 → 界面用的 ChatMessage）')
+console.log('\n[2] toChatMessage 投影（LangChain 消息 → 界面用的 MessageView）')
 
 // 助手消息：reasoning 提到最前、正文其次、tool-call 最后；状态与用量从旁路字段读
 const ai = new AIMessage({

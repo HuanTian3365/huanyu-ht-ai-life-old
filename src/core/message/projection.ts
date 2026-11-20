@@ -1,7 +1,7 @@
 import type { BaseMessage } from '@langchain/core/messages'
 import type { AIMessage } from '@langchain/core/messages'
 import type {
-  ChatMessage,
+  MessageView,
   ContentBlock,
   MessageMetadata,
   MessagePhase,
@@ -11,12 +11,12 @@ import type {
 } from '@shared/types/messages'
 
 /**
- * LangChain 消息 → 界面用的 ChatMessage。
+ * LangChain 消息 → 界面用的 MessageView。
  *
  * 这是新体系里**唯一**的转换方向：进来出去都是 `BaseMessage`，
- * 只有「给渲染层看」的时候才投影成 ChatMessage。不再有 toLangchain / buildContext 那一套往返。
+ * 只有「给渲染层看」的时候才投影成 MessageView。不再有 toLangchain / buildContext 那一套往返。
  *
- * 代价是 ChatMessage 里有些东西 LangChain 没有（`seq`、`status`、error/unknown block），
+ * 代价是 MessageView 里有些东西 LangChain 没有（`seq`、`status`、error/unknown block），
  * 所以：
  * - `seq` 按数组顺序现算，不落库——历史只在 checkpoint 里有一份
  * - `status` / 中断标记放在 `additional_kwargs` 里，跟消息一起被快照
@@ -142,7 +142,7 @@ export interface ProjectContext {
  * 没有 id 的消息（少见，一般是手动构造的）用 `会话:序号` 兜底，
  * 保证同一条消息每次投影出来的 id 都一样，前端列表不会因为重读而错位。
  */
-export function toChatMessage(message: BaseMessage, ctx: ProjectContext): ChatMessage {
+export function toChatMessage(message: BaseMessage, ctx: ProjectContext): MessageView {
   const metadata = toMetadata(message)
   const phase = toPhase(message)
   if (metadata !== null && phase !== undefined) metadata.phase = phase
@@ -167,7 +167,7 @@ export function toChatMessage(message: BaseMessage, ctx: ProjectContext): ChatMe
 export function toChatMessages(
   messages: readonly BaseMessage[],
   conversationId: string
-): ChatMessage[] {
+): MessageView[] {
   return messages.map((message, index) =>
     toChatMessage(message, { conversationId, seq: index + 1 })
   )

@@ -61,7 +61,9 @@ CREATE INDEX IF NOT EXISTS ix_conversation_recent ON hy_conversation (group_id, 
 CREATE INDEX IF NOT EXISTS ix_conversation_workspace ON hy_conversation (workspace_id, updated_at DESC); -- 按工作区取对话
 -- 说明：旧 DDL 在组字段上建过两条完全重复的索引（recent / workspace 同列同序），改名时合并为上面三条
 
--- 对话内容
+-- 对话内容（**已停用**）
+-- 消息现在存在 LangGraph 的 checkpoint 里（见 core/graph/），这张表只有历史数据。
+-- 新代码不读也不写它；保留建表语句是为了不破坏既有库，将来迁完可以整表删掉。
 CREATE TABLE IF NOT EXISTS hy_message
 (
     id              TEXT PRIMARY KEY,                                                   -- UUID v4；允许调用方预生成
@@ -73,7 +75,7 @@ CREATE TABLE IF NOT EXISTS hy_message
     tool_call_id    TEXT,                                                               -- 仅 role='tool'：对应 tool-call block 的 id
     metadata        TEXT,                                                               -- JSON: MessageMetadata；无则 NULL
     created_at      BIGINT  NOT NULL,                                                   -- 创建时间，Unix 毫秒
-    UNIQUE (conversation_id, seq)                                                       -- 同时充当 listMessages 的索引
+    UNIQUE (conversation_id, seq)                                                       -- 会话内 seq 唯一
 );
 
 `

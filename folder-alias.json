@@ -6,7 +6,7 @@
         "description": "应用端"
     },
     "src/core": {
-        "description": "Agent"
+        "description": "核心：对话图、存储、模型"
     },
     "src/preload": {
         "description": "接口管理"
@@ -19,6 +19,60 @@
     },
     "src/shared/types/db.ts": {
         "description": "数据库表类型"
+    },
+    "src/shared/types/messages.ts": {
+        "description": "消息视图类型"
+    },
+    "src/shared/types/agents.ts": {
+        "description": "事件协议"
+    },
+    "src/core/index.ts": {
+        "description": "门面"
+    },
+    "src/core/agent/loop.ts": {
+        "description": "一轮对话"
+    },
+    "src/core/agent/title.ts": {
+        "description": "对话标题"
+    },
+    "src/core/graph": {
+        "description": "对话图"
+    },
+    "src/core/graph/chat.ts": {
+        "description": "图定义与读历史"
+    },
+    "src/core/graph/saver.ts": {
+        "description": "checkpoint 存储"
+    },
+    "src/core/graph/state.ts": {
+        "description": "图状态"
+    },
+    "src/core/message/projection.ts": {
+        "description": "消息投影"
+    },
+    "src/core/message/blocks.ts": {
+        "description": "消息解析"
+    },
+    "src/core/message/fromLangchain.ts": {
+        "description": "取文本与思考"
+    },
+    "src/core/llm/model.ts": {
+        "description": "初始化模型"
+    },
+    "src/core/log.ts": {
+        "description": "原始输出日志"
+    },
+    "src/core/tools": {
+        "description": "工具"
+    },
+    "src/core/tools/index.ts": {
+        "description": "工具注册表"
+    },
+    "src/core/tools/execute.ts": {
+        "description": "工具执行器"
+    },
+    "src/core/tools/impl/readFile.ts": {
+        "description": "读文件工具"
     },
     "src/core/db": {
         "description": "数据库层"
@@ -47,23 +101,17 @@
     "src/core/db/service/impl": {
         "description": "具体实现"
     },
-    "src/core/agent/loop.ts": {
-        "description": "核心"
+    "src/core/db/service/impl/sqlite/converter.ts": {
+        "description": "行转换"
     },
-    "src/core/llm/model.ts": {
-        "description": "初始化模型"
+    "src/core/db/service/impl/sqlite/index.ts": {
+        "description": "Sqlite实现"
     },
-    "src/core/message/blocks.ts": {
-        "description": "消息解析"
+    "src/core/db/service/impl/sqlite/utils.ts": {
+        "description": "排序工具"
     },
-    "src/shared/types/messages.ts": {
-        "description": "消息类型"
-    },
-    "src/core/llm/catalog.ts": {
-        "description": "模型能力定义"
-    },
-    "src/shared/types/agents.ts": {
-        "description": "loop状态"
+    "src/core/test": {
+        "description": "测试"
     },
     "src/renderer/src/hooks/useSessionList.ts": {
         "description": "会话列表"
@@ -74,41 +122,14 @@
     "src/renderer/src/pages/Chat/hooks/useChat.ts": {
         "description": "对话"
     },
-    "src/core/agent/title.ts": {
-        "description": "对话标题"
-    },
-    "src/core/test": {
-        "description": "测试"
-    },
-    "src/core/db/service/impl/sqlite/converter.ts": {
-        "description": "转换器"
-    },
-    "src/core/db/service/impl/sqlite/index.ts": {
-        "description": "实现"
-    },
-    "src/core/db/service/impl/sqlite/utils.ts": {
-        "description": "工具"
-    },
-    "src/core/memory/build.ts": {
-        "description": "组装上下文"
-    },
-    "src/core/message/toLangchain.ts": {
-        "description": "消息转Langchain"
-    },
-    "src/core/message/fromLangchain.ts": {
-        "description": "Langchain转消息"
-    },
-    "src/core/tools": {
-        "description": "工具"
+    "src/renderer/src/layouts/components/Sidebar.tsx": {
+        "description": "框架"
     },
     "src/renderer/src/layouts/components/SidebarHeader.tsx": {
         "description": "顶部"
     },
     "src/renderer/src/layouts/components/SidebarFooter.tsx": {
         "description": "底部"
-    },
-    "src/renderer/src/layouts/components/Sidebar.tsx": {
-        "description": "框架"
     },
     "src/renderer/src/layouts/components/SidebarSession.tsx": {
         "description": "列表"
@@ -129,9 +150,9 @@
         "description": "输入框"
     },
     "src/renderer/src/pages/Chat/components/MessageList.tsx": {
-        "description": "对话列表"
+        "description": "消息列表"
     },
     "src/renderer/src/pages/Chat/components/MessageItem.tsx": {
-        "description": "对话内容"
+        "description": "单条消息"
     }
 }

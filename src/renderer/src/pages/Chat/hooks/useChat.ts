@@ -1,11 +1,11 @@
 import { sessionApi, agentApi } from '@renderer/lib/ipc'
 import { useEffect, useRef, useState } from 'react'
-import type { ChatMessage } from '@shared/types/messages'
+import type { MessageView } from '@shared/types/messages'
 import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 
 export interface UseChatResult {
   /** 当前对话的消息，按顺序排好 */
-  messages: ChatMessage[]
+  messages: MessageView[]
   /** 第一次加载、或者刚切换对话时为 true */
   isLoading: boolean
   /** 发生状态 true:发送中 false:等待输入 */
@@ -21,7 +21,7 @@ export interface UseChatResult {
 /** 一个对话的全部状态：消息列表、发送中、错误、发送、停止 */
 export function useChat(conversationId: string | null): UseChatResult {
   // 消息列表|加载状态|发送中|错误
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<MessageView[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -135,7 +135,7 @@ export function useChat(conversationId: string | null): UseChatResult {
  * 单独写一个函数而不是内联断言，是因为 content 可能是空数组，
  * 直接 (content[0] as {text:string}).text 在空数组上会抛错。
  */
-function appendDelta(content: ChatMessage['content'], delta: string): ChatMessage['content'] {
+function appendDelta(content: MessageView['content'], delta: string): MessageView['content'] {
   const last = content[content.length - 1]
   if (last !== undefined && last.type === 'text') {
     return [...content.slice(0, -1), { type: 'text', text: last.text + delta }]
@@ -149,7 +149,7 @@ function appendDelta(content: ChatMessage['content'], delta: string): ChatMessag
  * 纯函数：不读 state、不调 setState，可以脱离 React 单独验证。
  * 所有「事件怎么改列表」的规则都收在这里，useChat 只负责订阅和过滤。
  */
-function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): ChatMessage[] {
+function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageView[] {
   switch (event.type) {
     case 'user-message':
       // 去重：切对话时 listMessages 可能已经拉到了这条，事件晚到就会重复 append
@@ -211,7 +211,7 @@ function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): ChatMessag
  * 把「正在生成中的一轮」做成占位消息接到历史末尾。
  * id 必须用 main 侧那个 messageId，后续 delta 才能接上。
  */
-function applySnapshot(messages: ChatMessage[], snapshot: ActiveStream): ChatMessage[] {
+function applySnapshot(messages: MessageView[], snapshot: ActiveStream): MessageView[] {
   if (messages.some((m) => m.id === snapshot.messageId)) return messages
   return [
     ...messages,

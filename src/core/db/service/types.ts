@@ -1,5 +1,5 @@
 import type { Conversation, Group, Workspace } from '@shared/types/db'
-import type { ChatMessage, NewMessageInput } from '@shared/types/messages'
+import type { MessageView, NewMessageInput } from '@shared/types/messages'
 
 /**
  * 存储层唯一对外契约。
@@ -21,9 +21,9 @@ export interface DbRepository {
   /** 更新对话标题 */
   updateConversationTitle(id: string, title: string): Promise<void>
   /** 按 seq 升序返回某对话的全部消息 */
-  listMessages(conversationId: string): Promise<ChatMessage[]>
+  listMessages(conversationId: string): Promise<MessageView[]>
   /** 追加一条消息，返回落库后的完整记录（含 id / seq / createdAt） */
-  appendMessage(conversationId: string, input: NewMessageInput): Promise<ChatMessage>
+  appendMessage(conversationId: string, input: NewMessageInput): Promise<MessageView>
   /** 读某对话的摘要状态（v5 建表时就有这三个字段，一直没用） */
   getConversationSummary(conversationId: string): Promise<{
     summary: string | null

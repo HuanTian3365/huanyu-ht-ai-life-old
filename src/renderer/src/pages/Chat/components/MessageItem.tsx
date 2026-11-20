@@ -7,11 +7,11 @@ import {
 } from '@renderer/components/ui/collapsible'
 import { Bubble, BubbleContent } from '@renderer/components/ui/bubble'
 import { Message, MessageContent, MessageFooter } from '@renderer/components/ui/message'
-import type { ChatMessage } from '@shared/types/messages'
+import type { MessageView } from '@shared/types/messages'
 import MessageBlocks from './MessageBlocks'
 
 interface Props {
-  message: ChatMessage
+  message: MessageView
 }
 
 /** 工具结果超过这个长度就默认折叠 */
@@ -24,7 +24,7 @@ function formatTime(ts: number): string {
 }
 
 /** 拼出纯文本，用来判断长度 */
-function plainTextOf(message: ChatMessage): string {
+function plainTextOf(message: MessageView): string {
   return message.content.map((block) => (block.type === 'text' ? block.text : '')).join('')
 }
 
