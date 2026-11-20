@@ -4,8 +4,8 @@ import MessageList from './components/MessageList'
 import { useChat } from './hooks/useChat'
 
 export default function ChatIndex(): React.JSX.Element {
-  const { sessionId } = useParams<{ sessionId: string }>()
-  const chat = useChat(sessionId ?? null)
+  const { conversationId } = useParams<{ conversationId: string }>()
+  const chat = useChat(conversationId ?? null)
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">

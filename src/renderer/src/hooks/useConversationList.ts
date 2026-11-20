@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Conversation, Group, Workspace } from '@shared/types/db'
-import { agentApi, dialogApi, sessionApi } from '@renderer/lib/ipc'
+import { agentApi, dialogApi, conversationApi } from '@renderer/lib/ipc'
 import { useNavigate } from 'react-router'
 
 /**
  * 侧栏要用的三种形状（下面两个接口 + 这个返回类型）与文件末尾的 buildWorkspaceSections 是一套，
- * 故意留在同一个文件里：它们只服务 useSessionList 这一个数据源，没有第二个生产者；
+ * 故意留在同一个文件里：它们只服务 useConversationList 这一个数据源，没有第二个生产者；
  * 为独享的纯函数单开 lib 文件，只会让「数据怎么变成树」多一次跳转。
- * SidebarSession / SidebarSessionGroup 只从这里取类型，不另外复制一份。
+ * SidebarConversationList / SidebarConversationGroup 只从这里取类型，不另外复制一份。
  */
 export interface UseWorkspaceListResult {
   /** 侧栏要显示的树状结构：工作区 → 分组 → 对话 */
@@ -60,7 +60,7 @@ export interface WorkspaceSection {
  *
  * 怎么把三段数据摆成树，写在文件末尾的 buildWorkspaceSections 里，这里只负责拿数据和改数据。
  */
-export function useSessionList(): UseWorkspaceListResult {
+export function useConversationList(): UseWorkspaceListResult {
   const navigate = useNavigate()
   // 工作区|分组|对话
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
@@ -74,9 +74,9 @@ export function useSessionList(): UseWorkspaceListResult {
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const [nextWorkspaces, nextGroups, nextConversations] = await Promise.all([
-        sessionApi.listWorkspaces(),
-        sessionApi.listGroups(),
-        sessionApi.listConversations()
+        conversationApi.listWorkspaces(),
+        conversationApi.listGroups(),
+        conversationApi.listConversations()
       ])
       setWorkspaces(nextWorkspaces)
       setGroups(nextGroups)
@@ -112,14 +112,14 @@ export function useSessionList(): UseWorkspaceListResult {
   const addGroup = useCallback(async (): Promise<void> => {
     const path = await dialogApi.pickDirectory()
     if (path === null) return // 用户取消
-    await sessionApi.createGroup(path)
+    await conversationApi.createGroup(path)
     await refresh()
   }, [refresh])
 
   /** 新建对话 */
   const addConversation = useCallback(
     async (groupId: string | null): Promise<void> => {
-      const res = await sessionApi.createConversation(groupId)
+      const res = await conversationApi.createConversation(groupId)
       await refresh()
       navigate(`/chat/${res.id}`)
     },
@@ -137,7 +137,7 @@ export function useSessionList(): UseWorkspaceListResult {
     }
     flip(open)
     try {
-      await sessionApi.setGroupExpand(id, open)
+      await conversationApi.setGroupExpand(id, open)
       setError(null)
     } catch (err) {
       flip(!open)

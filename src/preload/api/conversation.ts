@@ -8,26 +8,26 @@ import type { MessageView } from '../../shared/types/messages'
  * 保持扁平的 { workspace, group, conversation } 结构，
  * 由 mount.ts 展开进 api，渲染层的 window.api.workspace 等路径不变。
  */
-const sessionApi = {
+const conversationApi = {
   workspace: {
-    list: (): Promise<Workspace[]> => ipcRenderer.invoke(IPC.session.workspace.list)
+    list: (): Promise<Workspace[]> => ipcRenderer.invoke(IPC.workspace.list)
   },
   group: {
-    list: (): Promise<Group[]> => ipcRenderer.invoke(IPC.session.group.list),
-    create: (path: string): Promise<Group> => ipcRenderer.invoke(IPC.session.group.create, path),
+    list: (): Promise<Group[]> => ipcRenderer.invoke(IPC.group.list),
+    create: (path: string): Promise<Group> => ipcRenderer.invoke(IPC.group.create, path),
     expand: (id: string, open: boolean): Promise<void> =>
-      ipcRenderer.invoke(IPC.session.group.expand, id, open)
+      ipcRenderer.invoke(IPC.group.expand, id, open)
   },
   conversation: {
-    list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.session.conversation.list),
+    list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.conversation.list),
     create: (groupId: string | null): Promise<Conversation> =>
-      ipcRenderer.invoke(IPC.session.conversation.create, groupId),
+      ipcRenderer.invoke(IPC.conversation.create, groupId),
     message: {
       /** 只读：消息存在 LangGraph 的 checkpoint 里，由 core 写入 */
       list: (conversationId: string): Promise<MessageView[]> =>
-        ipcRenderer.invoke(IPC.session.conversation.message.list, conversationId)
+        ipcRenderer.invoke(IPC.conversation.message.list, conversationId)
     }
   }
 }
 
-export default sessionApi
+export default conversationApi

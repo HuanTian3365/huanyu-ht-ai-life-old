@@ -2,7 +2,7 @@ import { ipcRenderer } from 'electron'
 import { IPC } from '../shared/ipc'
 import agentApi from './api/agent'
 import dialogApi from './api/dialog'
-import sessionApi from './api/session'
+import conversationApi from './api/conversation'
 
 /**
  * 暴露给渲染层的全部能力。
@@ -12,8 +12,8 @@ import sessionApi from './api/session'
 const api = {
   ping: () => ipcRenderer.send(IPC.ping),
   agent: agentApi,
-  // sessionApi 是 { workspace, group, conversation }，展开后与原有扁平结构一致
-  ...sessionApi,
+  // conversationApi 是 { workspace, group, conversation }，展开后与原有扁平结构一致
+  ...conversationApi,
   dialog: dialogApi
 }
 

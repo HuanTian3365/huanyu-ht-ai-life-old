@@ -6,13 +6,13 @@ import {
   SidebarMenu,
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
-import SidebarSessionGroup from './SidebarSessionGroup'
-import SidebarSessionHeader from './SidebarSessionHeader'
+import SidebarConversationGroup from './SidebarConversationGroup'
+import SidebarWorkspaceHeader from './SidebarWorkspaceHeader'
 import { CircleX, Loader } from 'lucide-react'
-import type { WorkspaceSection } from '@renderer/hooks/useSessionList'
+import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
 
 /**
- * 会话列表的三层渲染：工作区（SidebarGroup 区块）→ 分组（SidebarSessionGroup）→ 对话（SidebarSessionItem）
+ * 会话列表的三层渲染：工作区（SidebarGroup 区块）→ 分组（SidebarConversationGroup）→ 对话（SidebarConversationItem）
  */
 interface Props {
   /** 每个工作区一个区块 */
@@ -24,7 +24,7 @@ interface Props {
   onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
 
-export default function SidebarSession({
+export default function SidebarConversationList({
   sections,
   isLoading,
   error,
@@ -57,7 +57,7 @@ export default function SidebarSession({
       {/* 会话列表：第一层工作区 */}
       {sections.map((section) => (
         <SidebarGroup className="py-0" key={section.workspace.id}>
-          <SidebarSessionHeader title={section.workspace.title} onAddGroup={onAddGroup} />
+          <SidebarWorkspaceHeader title={section.workspace.title} onAddGroup={onAddGroup} />
           <SidebarGroupContent>
             <SidebarMenu>
               {section.groups.length === 0 && (
@@ -66,7 +66,7 @@ export default function SidebarSession({
                 </SidebarMenuItem>
               )}
               {section.groups.map((group) => (
-                <SidebarSessionGroup
+                <SidebarConversationGroup
                   key={group.key}
                   group={group}
                   onAddConversation={onAddConversation}

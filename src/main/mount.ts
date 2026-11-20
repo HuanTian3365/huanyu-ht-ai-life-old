@@ -1,7 +1,7 @@
 import { IPC } from '../shared/ipc'
 import registerAgentIpc from './ipc/agent'
 import registerDialogIpc from './ipc/dialog'
-import registerSessionIpc from './ipc/session'
+import registerConversationIpc from './ipc/conversation'
 
 // 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
 // 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle
@@ -16,6 +16,6 @@ export default function mount(ipcMain: Electron.IpcMain): void {
   ipcMain.on(IPC.ping, () => console.log('pong'))
 
   registerAgentIpc(ipcMain)
-  registerSessionIpc(ipcMain)
+  registerConversationIpc(ipcMain)
   registerDialogIpc(ipcMain)
 }

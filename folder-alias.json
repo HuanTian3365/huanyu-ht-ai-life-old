@@ -11,6 +11,12 @@
     "src/preload": {
         "description": "接口管理"
     },
+    "src/preload/api/conversation.ts": {
+        "description": "会话 API 暴露"
+    },
+    "src/main/ipc/conversation.ts": {
+        "description": "会话 IPC 注册"
+    },
     "src/shared": {
         "description": "跨层共享"
     },
@@ -113,7 +119,7 @@
     "src/core/test": {
         "description": "测试"
     },
-    "src/renderer/src/hooks/useSessionList.ts": {
+    "src/renderer/src/hooks/useConversationList.ts": {
         "description": "会话列表"
     },
     "src/renderer/src/hooks/useTheme.ts": {
@@ -131,16 +137,16 @@
     "src/renderer/src/layouts/components/SidebarFooter.tsx": {
         "description": "底部"
     },
-    "src/renderer/src/layouts/components/SidebarSession.tsx": {
+    "src/renderer/src/layouts/components/SidebarConversationList.tsx": {
         "description": "列表"
     },
-    "src/renderer/src/layouts/components/SidebarSessionHeader.tsx": {
+    "src/renderer/src/layouts/components/SidebarWorkspaceHeader.tsx": {
         "description": "工作区标题"
     },
-    "src/renderer/src/layouts/components/SidebarSessionItem.tsx": {
+    "src/renderer/src/layouts/components/SidebarConversationItem.tsx": {
         "description": "对话标题"
     },
-    "src/renderer/src/layouts/components/SidebarSessionGroup.tsx": {
+    "src/renderer/src/layouts/components/SidebarConversationGroup.tsx": {
         "description": "分组标题"
     },
     "src/renderer/src/pages/Chat/components/ChatHeader.tsx": {

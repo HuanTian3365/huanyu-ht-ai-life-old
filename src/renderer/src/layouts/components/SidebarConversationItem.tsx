@@ -7,7 +7,7 @@ interface Props {
   conversation: Conversation
 }
 
-export default function SidebarSessionItem({ conversation }: Props): React.JSX.Element {
+export default function SidebarConversationItem({ conversation }: Props): React.JSX.Element {
   return (
     <SidebarMenuSubButton
       className="[&.active]:bg-sidebar-accent [&.active]:text-sidebar-accent-foreground"

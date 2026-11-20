@@ -8,7 +8,7 @@ interface Props {
   title: string
   onAddGroup: () => Promise<void>
 }
-export default function SidebarSessionHeader({ title, onAddGroup }: Props): React.JSX.Element {
+export default function SidebarWorkspaceHeader({ title, onAddGroup }: Props): React.JSX.Element {
   return (
     <SidebarGroupLabel>
       <div className="w-full flex justify-between items-center">

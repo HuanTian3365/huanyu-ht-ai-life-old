@@ -9,7 +9,7 @@
 
 import type { AgentEvent } from '@shared/types/agents'
 
-export const sessionApi = {
+export const conversationApi = {
   listWorkspaces: () => window.api.workspace.list(),
   listGroups: () => window.api.group.list(),
   createGroup: (path: string) => window.api.group.create(path),

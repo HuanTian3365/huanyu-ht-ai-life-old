@@ -1,25 +1,25 @@
 import { IPC } from '../../shared/ipc'
 import { getRepository, listConversationMessages } from '../../core'
 
-export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
-  ipcMain.handle(IPC.session.workspace.list, () => getRepository().listWorkspaces())
+export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
+  ipcMain.handle(IPC.workspace.list, () => getRepository().listWorkspaces())
 
-  ipcMain.handle(IPC.session.group.list, () => getRepository().listGroups())
+  ipcMain.handle(IPC.group.list, () => getRepository().listGroups())
 
-  ipcMain.handle(IPC.session.group.create, (_event, path: unknown) => {
+  ipcMain.handle(IPC.group.create, (_event, path: unknown) => {
     if (typeof path !== 'string' || path.trim() === '') {
       throw new Error('group.create: path 必须是非空字符串')
     }
     return getRepository().createGroup(path)
   })
 
-  ipcMain.handle(IPC.session.group.expand, (_event, id: string, open: boolean) =>
+  ipcMain.handle(IPC.group.expand, (_event, id: string, open: boolean) =>
     getRepository().setGroupOpen(id, open)
   )
 
-  ipcMain.handle(IPC.session.conversation.list, () => getRepository().listConversations())
+  ipcMain.handle(IPC.conversation.list, () => getRepository().listConversations())
 
-  ipcMain.handle(IPC.session.conversation.create, (_event, groupId: unknown) => {
+  ipcMain.handle(IPC.conversation.create, (_event, groupId: unknown) => {
     if (groupId !== null && typeof groupId !== 'string') {
       throw new Error('conversation.create: groupId 必须是字符串或 null')
     }
@@ -28,7 +28,7 @@ export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
 
   // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message。
   // 也不提供「追加消息」通道：消息只由图写，渲染层不该能直接往状态里塞。
-  ipcMain.handle(IPC.session.conversation.message.list, (_event, conversationId: string) =>
+  ipcMain.handle(IPC.conversation.message.list, (_event, conversationId: string) =>
     listConversationMessages(conversationId)
   )
 }

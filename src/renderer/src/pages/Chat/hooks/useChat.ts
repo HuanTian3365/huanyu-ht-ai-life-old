@@ -1,4 +1,4 @@
-import { sessionApi, agentApi } from '@renderer/lib/ipc'
+import { conversationApi, agentApi } from '@renderer/lib/ipc'
 import { useEffect, useRef, useState } from 'react'
 import type { MessageView } from '@shared/types/messages'
 import type { ActiveStream, AgentEvent } from '@shared/types/agents'
@@ -53,7 +53,7 @@ export function useChat(conversationId: string | null): UseChatResult {
 
       try {
         const [res, snap] = await Promise.all([
-          sessionApi.listMessages(conversationId),
+          conversationApi.listMessages(conversationId),
           agentApi.snapshot(conversationId)
         ])
         if (cancelled) return
@@ -202,7 +202,7 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
         ? messages
         : [...messages, event.message]
     case 'title':
-      // 标题由 useSessionList 负责，这里不处理
+      // 标题由 useConversationList 负责，这里不处理
       return messages
   }
 }

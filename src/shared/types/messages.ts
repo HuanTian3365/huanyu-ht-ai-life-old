@@ -45,7 +45,7 @@ export type ContentBlock =
       action: unknown
       risk: 'low' | 'medium' | 'high'
       status: 'pending' | 'approved' | 'rejected'
-      scope?: 'once' | 'session' | 'always'
+      scope?: 'once' | 'conversation' | 'always'
     }
   | { type: 'plan'; steps: { text: string; status: 'pending' | 'in_progress' | 'done' }[] }
   | {

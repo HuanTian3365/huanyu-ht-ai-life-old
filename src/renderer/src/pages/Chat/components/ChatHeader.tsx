@@ -8,7 +8,7 @@ export default function ChatHeader(): React.JSX.Element {
       <TabsList variant="line">
         <TabsTrigger value="account">对话</TabsTrigger>
         <TabsTrigger value="password">其他</TabsTrigger>
-        <TabsTrigger value="debug">{params.sessionId}</TabsTrigger>
+        <TabsTrigger value="debug">{params.conversationId}</TabsTrigger>
       </TabsList>
     </Tabs>
   )

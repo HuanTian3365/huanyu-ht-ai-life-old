@@ -12,8 +12,8 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem
 } from '@renderer/components/ui/sidebar'
-import SidebarSessionItem from './SidebarSessionItem'
-import type { GroupNode } from '@renderer/hooks/useSessionList'
+import SidebarConversationItem from './SidebarConversationItem'
+import type { GroupNode } from '@renderer/hooks/useConversationList'
 
 /** 第二层分组的行：可折叠，展开后列出该分组下的对话（第三层） */
 interface Props {
@@ -25,7 +25,7 @@ interface Props {
   onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
 
-export default function SidebarSessionGroup({
+export default function SidebarConversationGroup({
   group,
   onAddConversation,
   onToggleOpen
@@ -44,7 +44,7 @@ export default function SidebarSessionGroup({
             <SidebarMenuSub className="mr-0 pr-0">
               {group.conversations.map((conversation) => (
                 <SidebarMenuSubItem className=" pr-0" key={conversation.id}>
-                  <SidebarSessionItem conversation={conversation} />
+                  <SidebarConversationItem conversation={conversation} />
                 </SidebarMenuSubItem>
               ))}
             </SidebarMenuSub>
