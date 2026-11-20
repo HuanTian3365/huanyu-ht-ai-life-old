@@ -14,13 +14,13 @@
 
 export { sendMessage } from './agent/loop'
 export { generateTitle } from './agent/title'
-export { toLangchainMessages } from './agent/toLangchain'
+export { toLangchainMessages } from './message/toLangchain'
 
 export { openDb, closeDb, getRepository } from './db'
 export type { DbRepository } from './db/service/types'
 
 export { getModel } from './llm/model'
-export { extractText } from './agent/fromLangchain'
+export { extractText } from './message/fromLangchain'
 export { MODELS, HEADROOM_TOKENS, THRESHOLD_RATIO, assertModelSpec } from './llm/catalog'
 export type { ModelSpec } from './llm/catalog'
 
@@ -37,5 +37,5 @@ export {
   activeTools,
   registerBuiltinTools,
   clearTools
-} from './agent/tools'
-export type { ToolMeta } from './agent/tools'
+} from './tools'
+export type { ToolMeta } from './tools'

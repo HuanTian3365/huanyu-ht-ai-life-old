@@ -47,14 +47,8 @@
     "src/core/db/service/impl": {
         "description": "具体实现"
     },
-    "src/core/db/service/impl/sqliteRepository.ts": {
-        "description": "Sqlite实现"
-    },
     "src/core/agent/loop.ts": {
         "description": "核心"
-    },
-    "src/core/agent/projection.ts": {
-        "description": "消息转换"
     },
     "src/core/llm/model.ts": {
         "description": "初始化模型"
@@ -77,7 +71,7 @@
     "src/renderer/src/hooks/useTheme.ts": {
         "description": "主题"
     },
-    "src/renderer/src/hooks/useChat.ts": {
+    "src/renderer/src/pages/Chat/hooks/useChat.ts": {
         "description": "对话"
     },
     "src/core/agent/title.ts": {
@@ -98,20 +92,11 @@
     "src/core/memory/build.ts": {
         "description": "组装上下文"
     },
-    "src/core/llm/content.ts": {
-        "description": "langchain转换器"
-    },
-    "src/core/agent/toLangchain.ts": {
+    "src/core/message/toLangchain.ts": {
         "description": "消息转Langchain"
     },
-    "src/core/agent/fromLangchain.ts": {
+    "src/core/message/fromLangchain.ts": {
         "description": "Langchain转消息"
-    },
-    "src/renderer/src/lib/sessionTree.ts": {
-        "description": "会话列表转树"
-    },
-    "src/renderer/src/lib/agentEvent.ts": {
-        "description": "事件同步到消息列表"
     },
     "src/core/tools": {
         "description": "工具"

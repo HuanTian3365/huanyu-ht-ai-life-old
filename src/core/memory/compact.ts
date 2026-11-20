@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { ChatMessage } from '@shared/types/messages'
 import { getRepository } from '@core/db'
 import { getModel } from '@core/llm/model'
-import { estimateHistoryTokens, estimateTokens } from './tokens'
+import { estimateHistoryTokens, estimateTokens } from '@core/llm/tokens'
 
 /**
  * 摘要提示词。第一人称——第三人称产出「对话记录」，第一人称才产出「记忆」。
