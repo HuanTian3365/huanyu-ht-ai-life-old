@@ -6,9 +6,9 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
-import { parseBlocks, parseBlocksFromText, toLangchainMessages, buildContext } from '@core'
-import { AIMessage, ToolMessage } from 'langchain'
-import type { ChatMessage, ContentBlock } from '@shared/types/messages'
+import { parseBlocks, parseBlocksFromText, toChatMessage } from '@core'
+import { AIMessage, HumanMessage } from 'langchain'
+import type { ContentBlock } from '@shared/types/messages'
 
 /** 打印一条通过的检查项 */
 function ok(name: string): void {
@@ -63,71 +63,51 @@ assert.deepEqual(parseBlocksFromText('[{"type":"text","text":"hi"}]'), [
 ])
 ok('parseBlocksFromText：解码失败降级、正常 JSON 解析')
 
-console.log('\n[2] toLangchain / buildContext')
+console.log('\n[2] toChatMessage 投影（LangChain 消息 → 界面用的 ChatMessage）')
 
-const history: ChatMessage[] = [
-  {
-    id: '1',
-    conversationId: 'c',
-    seq: 1,
-    role: 'user',
-    content: [{ type: 'text', text: '读一下 README' }],
-    status: 'done',
-    toolCallId: null,
-    metadata: null,
-    createdAt: 1
-  },
-  {
-    id: '2',
-    conversationId: 'c',
-    seq: 2,
-    role: 'assistant',
-    content: [
-      { type: 'reasoning', text: '思考' },
-      { type: 'tool-call', id: 'call_1', name: 'readFile', arguments: '{"path":"README.md"}' }
-    ],
-    status: 'done',
-    toolCallId: null,
-    metadata: null,
-    createdAt: 2
-  },
-  {
-    id: '3',
-    conversationId: 'c',
-    seq: 3,
-    role: 'tool',
-    toolCallId: 'call_1',
-    content: [{ type: 'text', text: '# 标题' }],
-    status: 'done',
-    metadata: { isError: false },
-    createdAt: 3
-  },
-  {
-    id: '4',
-    conversationId: 'c',
-    seq: 4,
-    role: 'assistant',
-    content: [{ type: 'unknown', rawType: 'weird', raw: {} }],
-    status: 'done',
-    toolCallId: null,
-    metadata: null,
-    createdAt: 4
-  }
-]
-
-const converted = toLangchainMessages(buildContext(history))
-
-assert.equal(converted.length, 3) // 第 4 条被跳过
-assert.equal(converted[0].getType(), 'human')
-assert.equal(converted[1].getType(), 'ai')
-assert.deepEqual((converted[1] as AIMessage).tool_calls?.[0], {
-  id: 'call_1',
-  name: 'readFile',
-  args: { path: 'README.md' },
-  type: 'tool_call'
+// 助手消息：reasoning 提到最前、正文其次、tool-call 最后；状态与用量从旁路字段读
+const ai = new AIMessage({
+  id: 'm2',
+  content: '读完了',
+  tool_calls: [{ id: 'call_1', name: 'readFile', args: { path: 'README.md' }, type: 'tool_call' }],
+  additional_kwargs: { reasoning_content: '先读文件', status: 'aborted' },
+  response_metadata: { model_name: 'test-model', model_provider: 'openai' },
+  usage_metadata: { input_tokens: 10, output_tokens: 5, total_tokens: 15 }
 })
-assert.equal(converted[2].getType(), 'tool')
-assert.equal((converted[2] as ToolMessage).tool_call_id, 'call_1')
-ok('role 映射、tool-call 转换、空消息跳过')
+
+const projected = toChatMessage(ai, { conversationId: 'c', seq: 2 })
+assert.equal(projected.role, 'assistant')
+assert.equal(projected.id, 'm2')
+assert.equal(projected.seq, 2)
+assert.equal(projected.status, 'aborted')
+assert.equal(projected.metadata?.model, 'test-model')
+assert.equal(projected.metadata?.provider, 'openai')
+assert.equal(projected.metadata?.usage?.inputTokens, 10)
+assert.equal(projected.metadata?.usage?.totalTokens, 15)
+assert.deepEqual(
+  projected.content.map((block) => block.type),
+  ['reasoning', 'text', 'tool-call']
+)
+assert.equal((projected.content[2] as { id: string }).id, 'call_1')
+ok('reasoning / text / tool-call 的顺序，以及 status / model / usage 的投影')
+
+// 用户消息没有 id 时用「会话:序号」兜底，保证每次投影出来的 id 都一样
+const human = toChatMessage(new HumanMessage({ content: '你好' }), {
+  conversationId: 'c',
+  seq: 1
+})
+assert.equal(human.role, 'user')
+assert.equal(human.id, 'c:1')
+assert.deepEqual(human.content, [{ type: 'text', text: '你好' }])
+ok('用户消息投影；缺 id 时用 会话:序号 兜底')
+
+// 什么都没有的消息不能落成空气泡，要补一个 error block
+const empty = toChatMessage(new AIMessage({ id: 'm3', content: '' }), {
+  conversationId: 'c',
+  seq: 3
+})
+assert.equal(empty.content.length, 1)
+assert.equal(empty.content[0].type, 'error')
+ok('空消息补 error block')
 
 console.log('')

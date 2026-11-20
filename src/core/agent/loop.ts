@@ -8,17 +8,18 @@ import { toChatMessage } from '@core/message/project'
 import { getChatGraph, newAssistantId, toRunnableConfig } from '@core/graph/chat'
 import type { TurnConfig } from '@core/graph/chat'
 import { generateTitle } from './title'
+import { appendAgentLog } from '@core/log'
 
 /**
  * 一轮对话：把用户消息喂进对话图，把图吐出来的流翻译成界面事件。
  *
  * 和旧实现的差别：这里**不碰数据库**。消息的落库、历史、快照全由 LangGraph 的
  * checkpointer 负责——图跑完一个节点，状态就被写进 checkpoint。
- * 我们只做两件事：把用户的输入交给图，把图的流翻译成 `AgentEvent`。
+ * 我们只做三件事：把用户的输入交给图、把图的 token 流翻译成 `assistant-delta`、
+ * 结束后从 checkpoint 取真身发 `assistant-end`。
  *
- * 流事件来自 `streamMode: ['messages', 'updates']`：
- * - `messages`：模型 token 级增量（翻译成 assistant-delta）
- * - `updates`：节点产出的完整消息（翻译成 assistant-end，也就是「落库后的真身」）
+ * `streamMode: 'messages'` 给的是模型 token 级增量；最终整条消息用 `graph.getState()` 取，
+ * 不用 `streamMode: 'updates'`——两者一起开时，LangGraph 会在流末尾把整条消息再推一遍。
  */
 export async function sendMessage(
   conversationId: string,
@@ -56,6 +57,10 @@ export async function sendMessage(
   const assistantSeq = history.length + 2
   let reply = ''
   let reasoning = ''
+  /** 这一轮的原始模型输出，整轮结束后一次性落盘（排查「只思考不回复」靠它，见 log.ts） */
+  const logSteps: unknown[] = []
+  /** 落盘用的错误信息，finally 里要用 */
+  let logError: string | undefined
 
   const emitAborted = async (): Promise<void> => {
     // 中断时节点还没跑完，state 里没有这条 assistant——手动补一条带半截内容的
@@ -134,12 +139,21 @@ export async function sendMessage(
       message: toChatMessage(finalMessage, { conversationId, seq: assistantSeq })
     })
 
+    // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
+    logSteps.push({
+      content: finalMessage.content,
+      tool_calls: (finalMessage as AIMessage).tool_calls ?? [],
+      response_metadata: finalMessage.response_metadata ?? {},
+      usage_metadata: (finalMessage as AIMessage).usage_metadata ?? null
+    })
+
     // 首轮结束：再调一次模型生成真标题，不 await（标题是锦上添花，不能拖慢发送）
     const assistantText = extractText(finalMessage.content)
     if (isFirstTurn && assistantText !== '') {
       void generateTitle(conversationId, text, assistantText, emit)
     }
   } catch (err) {
+    logError = err instanceof Error ? err.message : String(err)
     if (isAborted()) {
       await emitAborted()
       return
@@ -162,5 +176,8 @@ export async function sendMessage(
       )
     })
     throw err
+  } finally {
+    // 整轮结束后把原始输出追加到 log/log.txt；写失败不影响对话（appendAgentLog 内部吞错）
+    await appendAgentLog({ conversationId, steps: logSteps, error: logError })
   }
 }

@@ -9,22 +9,18 @@
  * - db/init/sql          ：DDL 与版本号，只有 migrate 用
  * - db/init/data         ：种子数据，只有 migrate 用
  * - db/service/impl/*    ：工厂函数，只有 openDb 内部调用
+ * - log                  ：日志设施，core 内部自己用
  * 暴露这些等于允许外部绕过 openDb 自己建库、自己迁移，会绕过 PRAGMA 和幂等保护。
  */
 
 export { sendMessage } from './agent/loop'
 export { generateTitle } from './agent/title'
-export { toLangchainMessages } from './message/toLangchain'
 
 export { openDb, closeDb, getRepository } from './db'
 export type { DbRepository } from './db/service/types'
 
 export { getModel } from './llm/model'
 export { extractText } from './message/fromLangchain'
-export { MODELS, HEADROOM_TOKENS, THRESHOLD_RATIO, assertModelSpec } from './llm/catalog'
-export type { ModelSpec } from './llm/catalog'
-
-export { buildContext } from './memory/build'
 
 export { parseBlocks, parseBlocksFromText, KNOWN_BLOCK_TYPES } from './message/blocks'
 
