@@ -20,7 +20,9 @@ export default function MessageBlocks({ blocks, role }: Props): React.JSX.Elemen
       case 'tool-call':
         return <MessageBlockToolCall name={block.name} arg={block.arguments} />
       case 'error':
-        return <MessageBlockError source={block.source} message={block.message} />
+        return (
+          <MessageBlockError source={block.source} message={block.message} stack={block.stack} />
+        )
       case 'unknown':
         return <MessageBlockUnknown rawType={block.rawType} raw={block.raw} />
       default:

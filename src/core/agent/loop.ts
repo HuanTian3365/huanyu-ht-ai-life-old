@@ -6,7 +6,7 @@ import type { ContentBlock, MessageUsage } from '@shared/types/messages'
 import { getRepository } from '@core/db'
 import { getModel } from '@core/llm/model'
 import { buildContext } from '@core/memory/build'
-import { extractText } from './fromLangchain'
+import { extractText, extractReasoningDelta } from './fromLangchain'
 import { toLangchainMessages } from './toLangchain'
 import { generateTitle } from './title'
 import { activeTools } from './tools'
@@ -101,12 +101,15 @@ export async function sendMessage(
       const stream = await bound.stream(messages, { signal })
 
       let reply = ''
+      let reasoning = ''
       let aggregate: AIMessageChunk | undefined
       let usage: MessageUsage | undefined
 
       for await (const chunk of stream) {
+        console.log(chunk)
         // 累积完整 chunk：流式下工具调用是分片的 tool_call_chunks，拼完才有完整 args
         aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
+        reasoning += extractReasoningDelta(chunk)
         const delta = extractText(chunk.content)
         if (delta !== '') {
           reply += delta
@@ -141,8 +144,9 @@ export async function sendMessage(
       // 模型这轮有没有真正产出：思考不算产出
       const blank = reply.length === 0 && toolCalls.length === 0
 
-      // 组装这条 assistant：正文 + 每个调用的 tool-call block
+      // 组装这条 assistant：思考 → 正文 → 每个调用的 tool-call block
       const content: ContentBlock[] = []
+      if (reasoning.length > 0) content.push({ type: 'reasoning', text: reasoning })
       if (reply.length > 0) content.push({ type: 'text', text: reply })
       for (const call of toolCalls) {
         content.push({
