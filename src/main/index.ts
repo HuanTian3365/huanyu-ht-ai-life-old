@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
-import { closeDb, openDb, registerBuiltinTools } from '../core'
+import { closeDb, openDb, recoverDanglingToolCalls, registerBuiltinTools } from '../core'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -45,7 +45,7 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.electron')
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
@@ -53,6 +53,10 @@ app.whenReady().then(() => {
   // 初始化数据库
   // TODO: 后期优化文件路径
   openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
+
+  // 修复上次崩溃留下的悬空工具调用（不做的话该对话下次请求直接 400）
+  const repaired = await recoverDanglingToolCalls()
+  if (repaired > 0) console.log(`[recover] 补了 ${repaired} 条悬空工具调用`)
   // 注册内置工具
   registerBuiltinTools()
   // 通过注册中心给ipc添加事件

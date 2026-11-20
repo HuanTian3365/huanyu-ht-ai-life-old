@@ -11,7 +11,7 @@ import { toLangchainMessages } from './toLangchain'
 import { generateTitle } from './title'
 import { activeTools } from './tools'
 import { executeToolCall } from './tools/execute'
-
+import { createRepeatGuard } from './repeatGuard'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
  *
@@ -41,6 +41,8 @@ export async function sendMessage(
    * 把它收窄成 false，后面再写 === true 会报「类型没有重叠」。
    */
   const isAborted = (): boolean => signal?.aborted === true
+  // 重复调用计数：每次 sendMessage 新建 → 新的用户消息天然清零
+  const repeatGuard = createRepeatGuard()
 
   // 1. 落用户消息并回显
   const userMessage = await repo.appendMessage(conversationId, {
@@ -121,6 +123,9 @@ export async function sendMessage(
 
       const toolCalls: ToolCall[] = aggregate?.tool_calls ?? []
 
+      // 模型这轮有没有真正产出：思考不算产出
+      const blank = reply.length === 0 && toolCalls.length === 0
+
       // 组装这条 assistant：正文 + 每个调用的 tool-call block
       const content: ContentBlock[] = []
       if (reply.length > 0) content.push({ type: 'text', text: reply })
@@ -132,13 +137,21 @@ export async function sendMessage(
           arguments: JSON.stringify(call.args ?? {})
         })
       }
-      if (content.length === 0) content.push({ type: 'text', text: '' })
+      // 只想了没说：不能落空气泡，否则用户只看到一片空白
+      if (blank) {
+        content.push({
+          type: 'error',
+          source: 'model',
+          message: '模型这轮没有输出正文（可能只产生了思考）。可以再发一次，或者换个说法。'
+        })
+      }
 
       // 4. 先落 assistant（含 tool-call），再执行
       const assistantMessage = await repo.appendMessage(conversationId, {
         id: assistantId,
         role: 'assistant',
         content,
+        status: blank ? 'error' : undefined, // ← 位置②：就加在 content 下面这一行
         metadata: {
           model: process.env.API_MODEL,
           usage,
@@ -157,7 +170,7 @@ export async function sendMessage(
 
       // 5. 没有工具调用 → 本轮结束
       if (toolCalls.length === 0) {
-        if (isFirstTurn) void generateTitle(conversationId, text, reply, emit)
+        if (isFirstTurn && !blank) void generateTitle(conversationId, text, reply, emit) // ← 位置③
         return
       }
 
@@ -179,6 +192,16 @@ export async function sendMessage(
         emit({ type: 'tool-start', conversationId, toolCallId: callId, name: call.name })
         const result = await executeToolCall(call, signal)
         await appendToolMessage(callId, result)
+
+        // 重复调用提醒：命中阈值就插一条 system 消息，不阻止执行。
+        // 放在 tool 结果之后，是为了不破坏「assistant(tool_calls) → tool」的协议相邻关系
+        const reminder = repeatGuard.record(call.name, call.args ?? {})
+        if (reminder !== null) {
+          await repo.appendMessage(conversationId, {
+            role: 'system',
+            content: [{ type: 'text', text: reminder }]
+          })
+        }
       }
 
       // 工具跑完后被停止：这一轮的 assistant 早已落库，不再重复落 aborted
