@@ -1,311 +1,166 @@
 import { randomUUID } from 'node:crypto'
-import type { AIMessageChunk } from '@langchain/core/messages'
-import type { ToolCall } from '@langchain/core/messages/tool'
+import { AIMessage, HumanMessage } from '@langchain/core/messages'
+import type { AIMessageChunk, BaseMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
-import type { ContentBlock, MessageUsage } from '@shared/types/messages'
-import { buildContext } from '@core/memory/build'
-import { extractText, extractReasoningDelta } from '@core/message/fromLangchain'
-import { toLangchainMessages } from '@core/message/toLangchain'
+import { getRepository } from '@core/db'
+import { extractReasoningDelta, extractText } from '@core/message/fromLangchain'
+import { toChatMessage } from '@core/message/project'
+import { getChatGraph, newAssistantId, toRunnableConfig } from '@core/graph/chat'
+import type { TurnConfig } from '@core/graph/chat'
 import { generateTitle } from './title'
-import { executeToolCall } from '@core/tools/execute'
-import { appendAgentLog } from '@core/log'
-import initLoop from './init'
-/**
- * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
- *
- * 两条硬规则（设计文档 §6）：
- * 1. 先落 assistant 再执行工具——工具跑到一半崩了，也知道发起过什么调用；
- * 2. 每个 tool-call 都必须有一条 tool 消息——provider 缺一条下一次请求直接 400。
- */
 
+/**
+ * 一轮对话：把用户消息喂进对话图，把图吐出来的流翻译成界面事件。
+ *
+ * 和旧实现的差别：这里**不碰数据库**。消息的落库、历史、快照全由 LangGraph 的
+ * checkpointer 负责——图跑完一个节点，状态就被写进 checkpoint。
+ * 我们只做两件事：把用户的输入交给图，把图的流翻译成 `AgentEvent`。
+ *
+ * 流事件来自 `streamMode: ['messages', 'updates']`：
+ * - `messages`：模型 token 级增量（翻译成 assistant-delta）
+ * - `updates`：节点产出的完整消息（翻译成 assistant-end，也就是「落库后的真身」）
+ */
 export async function sendMessage(
-  /** 会话ID */
   conversationId: string,
-  /** 发送的消息 */
   text: string,
-  /** 发送消息的回调 */
   emit: (event: AgentEvent) => void,
-  /** 中断信号 */
   signal?: AbortSignal
 ): Promise<void> {
-  /**
-   * 初始化
-   * 1. 初始化操作数据库
-   * 2. 提供中断信号
-   * 3. 落用户消息并回显
-   * 4. 首轮对话设置对话标题
-   * 5. 初始化模型
-   */
-  const {
-    /** 数据库操作对象 */
-    repo,
-    /** 中断信号 函数 */
-    isAborted,
-    /** 是否是第一轮对话 */
-    isFirstTurn,
-    /** 模型对象 */
-    model
-  } = await initLoop({
+  const graph = getChatGraph()
+  const turn: TurnConfig = { threadId: conversationId, assistantId: newAssistantId(), signal }
+  const config = toRunnableConfig(turn)
+  const isAborted = (): boolean => signal?.aborted === true
+
+  // 0. 先看现有状态：决定是不是首轮，顺便拿到历史长度用来算 seq
+  const before = await graph.getState(config)
+  const history = (before.values?.messages ?? []) as BaseMessage[]
+  const isFirstTurn = history.length === 0
+
+  // 1. 用户消息：作为本轮输入交给图，reducer 会把它追加进 state
+  const userMessage = new HumanMessage({ content: text, id: randomUUID() })
+  emit({
+    type: 'user-message',
     conversationId,
-    text,
-    signal,
-    emit
+    message: toChatMessage(userMessage, { conversationId, seq: history.length + 1 })
   })
 
-  /** 每轮Agent的状态 */
-  const stepState: {
-    /** 当前消息ID */
-    messageId?: string
-    /** 消息是否已保存到数据库 */
-    persisted: boolean
-    /** Agent回复内容 */
-    partial: string
-  } = {
-    persisted: false,
-    partial: ''
+  // 2. 首轮：截断标题先顶上，模型跑完再异步覆盖
+  if (isFirstTurn) {
+    const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
+    if (fallback.length > 0) {
+      await getRepository().updateConversationTitle(conversationId, fallback)
+      emit({ type: 'title', conversationId, title: fallback })
+    }
   }
 
-  /** 落盘用的错误信息，finally 里要用 */
-  let logError: string | undefined
+  const assistantSeq = history.length + 2
+  let reply = ''
+  let reasoning = ''
 
-  /** 每步的原始模型输出debug使用 */
-  const rawSteps: unknown[] = []
+  const emitAborted = async (): Promise<void> => {
+    // 中断时节点还没跑完，state 里没有这条 assistant——手动补一条带半截内容的
+    const aborted = new AIMessage({
+      content: reply,
+      id: turn.assistantId,
+      additional_kwargs: { status: 'aborted', reasoning_content: reasoning }
+    })
+    try {
+      // 注意只传 configurable：config.signal 此刻已经是 aborted 的状态，
+      // 带着它 writeState 会立刻被 Runnable 层拒掉，半截内容就丢了
+      await graph.updateState({ configurable: config.configurable }, { messages: [aborted] })
+    } catch (err) {
+      console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)
+    }
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      messageId: turn.assistantId,
+      message: toChatMessage(aborted, { conversationId, seq: assistantSeq })
+    })
+  }
+
+  emit({ type: 'assistant-start', conversationId, messageId: turn.assistantId })
 
   try {
-    // 进入Loop,直至用户中断或者Agent完成回复
-    for (let step = 1; ; step += 1) {
-      // 用户中断对话就结束
-      if (isAborted()) return
-      // 获取对话历史
-      const history = await repo.listMessages(conversationId)
+    const stream = await graph.stream(
+      { messages: [userMessage] },
+      { ...config, streamMode: 'messages' }
+    )
 
-      /** ====================  压缩上下文  ==================== */ //
-      // // 压力检测：超阈值先压一次（原文不删，只推进 cursor）
-      // const spec = findModelSpec(process.env.API_MODEL)
-      // let contextSummary: { text: string; cursor: number | null } | undefined
-      // if (spec !== undefined) {
-      //   const outcome = await maybeCompact(
-      //     conversationId,
-      //     history,
-      //     compactionTriggerTokens(spec),
-      //     compactionKeepTokens(spec)
-      //   )
-      //   if (outcome.summary !== null) {
-      //     contextSummary = { text: outcome.summary, cursor: outcome.cursor }
-      //   }
-      // } else {
-      //   // 模型没登记：不做压缩，但要留痕，免得「为什么她突然开始忘事」查不出来
-      //   console.warn(`[compact] 模型 ${process.env.API_MODEL} 不在 catalog 里，跳过压缩`)
-      // }
-      // const messages = toLangchainMessages(buildContext(history, contextSummary))
+    for await (const payload of stream) {
+      const [messageChunk] = payload as [AIMessageChunk, unknown]
+      if (messageChunk === undefined) continue
 
-      // 组装上下文
-      const messages = toLangchainMessages(buildContext(history))
-      // 定义消息ID
-      const assistantId = randomUUID()
-      // 重置本轮Agent状态
-      stepState.messageId = assistantId
-      stepState.persisted = false
-      stepState.partial = ''
-      // 发送开始消息
-      emit({ type: 'assistant-start', conversationId, messageId: assistantId })
+      const think = extractReasoningDelta(messageChunk)
+      if (think !== '') reasoning += think
 
-      // 正文
-      let reply = ''
-      // 思考
-      let reasoning = ''
-      // 原始回复
-      let aggregate: AIMessageChunk | undefined
-      // token 用量
-      let usage: MessageUsage | undefined
+      const delta = extractText(messageChunk.content)
+      if (delta === '') continue
 
-      // 获取模型回复
-      const stream = await model.stream(messages, { signal })
-      for await (const chunk of stream) {
-        // 拼接原始回复
-        aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
+      // LangGraph 在流末尾会把「节点产出的整条消息」再推一次，内容等于已经累积的全文。
+      // 不拦住它，界面上每句回复都会出现两遍。
+      if (reply.length > 0 && (delta === reply || delta.startsWith(reply))) continue
 
-        // 拼接思考内容
-        reasoning += extractReasoningDelta(chunk)
-
-        // 拼接正文
-        const delta = extractText(chunk.content)
-        if (delta !== '') {
-          reply += delta
-          emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
-        }
-
-        // 统计 token 用量
-        if (chunk.usage_metadata != null) {
-          usage = {
-            inputTokens: chunk.usage_metadata.input_tokens,
-            outputTokens: chunk.usage_metadata.output_tokens,
-            totalTokens: chunk.usage_metadata.total_tokens
-          }
-        }
-      }
-
-      // 记录原始输出给log,debug使用
-      rawSteps.push({
-        step,
-        content: aggregate?.content ?? null,
-        tool_calls: aggregate?.tool_calls ?? [],
-        additional_kwargs: aggregate?.additional_kwargs ?? {},
-        response_metadata: aggregate?.response_metadata ?? {}
-      })
-
-      // 用户中断回复,保存
-      if (isAborted()) {
-        await finishAborted(assistantId, reply)
-        return
-      }
-
-      // 获取工具调研
-      const toolCalls: ToolCall[] = aggregate?.tool_calls ?? []
-
-      // 模型这轮有没有真正产出：思考不算产出
-      const blank = reply.length === 0 && toolCalls.length === 0
-
-      // 组装这条 assistant：思考 → 正文 → 每个调用的 tool-call block
-      const content: ContentBlock[] = []
-      if (reasoning.length > 0) content.push({ type: 'reasoning', text: reasoning })
-      if (reply.length > 0) content.push({ type: 'text', text: reply })
-      for (const call of toolCalls) {
-        content.push({
-          type: 'tool-call',
-          id: call.id ?? randomUUID(),
-          name: call.name,
-          arguments: JSON.stringify(call.args ?? {})
-        })
-      }
-      // 只想了没说：不能落空气泡，否则用户只看到一片空白
-      if (blank) {
-        content.push({
-          type: 'error',
-          source: 'model',
-          message: '模型这轮没有输出正文（可能只产生了思考）。可以再发一次，或者换个说法。'
-        })
-      }
-
-      // 4. 先落 assistant（含 tool-call），再执行
-      const assistantMessage = await repo.appendMessage(conversationId, {
-        id: assistantId,
-        role: 'assistant',
-        content,
-        status: blank ? 'error' : undefined, // ← 位置②：就加在 content 下面这一行
-        metadata: {
-          model: process.env.API_MODEL,
-          usage,
-          turn: step,
-          phase: toolCalls.length > 0 ? 'commentary' : 'final_answer'
-        }
-      })
-      stepState.persisted = true
-      stepState.partial = reply
+      reply += delta
       emit({
-        type: 'assistant-end',
+        type: 'assistant-delta',
         conversationId,
-        messageId: assistantId,
-        message: assistantMessage
+        messageId: turn.assistantId,
+        text: delta
       })
-
-      // 5. 没有工具调用 → 本轮结束
-      if (toolCalls.length === 0) {
-        if (isFirstTurn && !blank) void generateTitle(conversationId, text, reply, emit) // ← 位置③
-        return
-      }
-
-      // 6. 串行执行（maxParallelToolCalls = 1）
-      for (const call of toolCalls) {
-        const callId = call.id ?? randomUUID()
-
-        // 中断：剩余调用补一条「未执行」，否则历史悬空 → 下次请求 400
-        if (isAborted()) {
-          await appendToolMessage(callId, {
-            ok: false,
-            text: 'Error: 用户中断，这次调用没有执行',
-            code: 'TOOL_NOT_STARTED',
-            durationMs: 0
-          })
-          continue
-        }
-
-        emit({ type: 'tool-start', conversationId, toolCallId: callId, name: call.name })
-        const result = await executeToolCall(call, signal)
-        await appendToolMessage(callId, result)
-      }
-
-      // 工具跑完后被停止：这一轮的 assistant 早已落库，不再重复落 aborted
-      if (isAborted()) return
     }
-  } catch (err) {
-    logError = err instanceof Error ? err.message : String(err)
-    // 用户中断对话
+
+    // 流结束但用户已点停止：节点没跑完，checkpoint 里没有这条，要手动补 aborted
     if (isAborted()) {
-      if (stepState.persisted) return
-      await finishAborted(stepState.messageId ?? randomUUID(), stepState.partial)
+      await emitAborted()
       return
     }
 
-    // 其他错误
-    const errorMessage = await repo.appendMessage(conversationId, {
-      id: stepState.persisted ? undefined : stepState.messageId,
-      role: 'assistant',
-      status: 'error',
-      content: [
-        {
-          type: 'error',
-          message: err instanceof Error ? err.message : String(err),
-          source: 'model'
-        }
-      ]
-    })
+    // 从 checkpoint 取最终消息：图已经把节点返回写进 state
+    const after = await graph.getState({ configurable: config.configurable })
+    const produced = (after.values?.messages ?? []) as BaseMessage[]
+    const finalMessage =
+      produced[produced.length - 1] ??
+      new AIMessage({
+        content: reply,
+        id: turn.assistantId,
+        additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
+      })
+
     emit({
       type: 'assistant-end',
       conversationId,
-      messageId: errorMessage.id,
-      message: errorMessage
+      messageId: turn.assistantId,
+      message: toChatMessage(finalMessage, { conversationId, seq: assistantSeq })
+    })
+
+    // 首轮结束：再调一次模型生成真标题，不 await（标题是锦上添花，不能拖慢发送）
+    const assistantText = extractText(finalMessage.content)
+    if (isFirstTurn && assistantText !== '') {
+      void generateTitle(conversationId, text, assistantText, emit)
+    }
+  } catch (err) {
+    if (isAborted()) {
+      await emitAborted()
+      return
+    }
+    // 真错误：图没写 checkpoint，界面那条占位气泡要收掉，否则一直转
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      messageId: turn.assistantId,
+      message: toChatMessage(
+        new AIMessage({
+          content: [{ type: 'text', text: '' }],
+          id: turn.assistantId,
+          additional_kwargs: {
+            status: 'error',
+            error_message: err instanceof Error ? err.message : String(err)
+          }
+        }),
+        { conversationId, seq: assistantSeq }
+      )
     })
     throw err
-  } finally {
-    // 整轮结束后把原始输出追加到 log/log.txt
-    await appendAgentLog({ conversationId, steps: rawSteps, error: logError })
-  }
-
-  /**
-   * 落一条 tool 消息并回推。
-   *
-   * 失败也用 status: 'done'——toLangchain.ts 会跳过 status='error' 的消息，
-   * 而 provider 要求每个 tool_call 都有 tool 回复，跳过就 400。
-   * 失败信息放 metadata.isError / code，错误文本进正文。
-   */
-  async function appendToolMessage(
-    toolCallId: string,
-    result: { ok: boolean; text: string; code?: string; durationMs: number }
-  ): Promise<void> {
-    const toolMessage = await repo.appendMessage(conversationId, {
-      role: 'tool',
-      toolCallId,
-      content: [{ type: 'text', text: result.text }],
-      metadata: { isError: !result.ok, code: result.code, durationMs: result.durationMs }
-    })
-    emit({ type: 'tool-end', conversationId, toolCallId, message: toolMessage })
-  }
-
-  /** 用户主动停止：落一条 aborted 消息（带半截内容），不抛错 */
-  async function finishAborted(assistantId: string, partial: string): Promise<void> {
-    const abortedMessage = await repo.appendMessage(conversationId, {
-      id: assistantId,
-      role: 'assistant',
-      status: 'aborted',
-      content: [{ type: 'text', text: partial }],
-      metadata: { model: process.env.API_MODEL }
-    })
-    emit({
-      type: 'assistant-end',
-      conversationId,
-      messageId: assistantId,
-      message: abortedMessage
-    })
   }
 }

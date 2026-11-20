@@ -28,6 +28,11 @@ export { buildContext } from './memory/build'
 
 export { parseBlocks, parseBlocksFromText, KNOWN_BLOCK_TYPES } from './message/blocks'
 
+// 会话状态：LangGraph checkpoint 取代自建的 hy_message 表
+export { openCheckpointStore, closeCheckpointStore } from './graph/saver'
+export { getChatGraph, listConversationMessages } from './graph/chat'
+export { toChatMessage, toChatMessages } from './message/project'
+
 export {
   registerTool,
   unregisterTool,

@@ -1,5 +1,5 @@
 import { IPC } from '../../shared/ipc'
-import { getRepository } from '../../core'
+import { getRepository, listConversationMessages } from '../../core'
 import type { NewMessageInput } from '../../shared/types/messages'
 
 export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
@@ -27,8 +27,9 @@ export default function registerSessionIpc(ipcMain: Electron.IpcMain): void {
     return getRepository().createConversation(groupId)
   })
 
+  // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message
   ipcMain.handle(IPC.session.conversation.message.list, (_event, conversationId: string) =>
-    getRepository().listMessages(conversationId)
+    listConversationMessages(conversationId)
   )
 
   ipcMain.handle(

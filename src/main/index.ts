@@ -4,7 +4,13 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
-import { closeDb, openDb, registerBuiltinTools } from '../core'
+import {
+  closeCheckpointStore,
+  closeDb,
+  openCheckpointStore,
+  openDb,
+  registerBuiltinTools
+} from '../core'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -53,6 +59,8 @@ app.whenReady().then(async () => {
   // 初始化数据库
   // TODO: 后期优化文件路径
   openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
+  // 会话状态（LangGraph checkpoint）：对话消息的唯一权威存储
+  await openCheckpointStore(join(app.getAppPath(), 'data', 'checkpoints.db'))
 
   // 注册内置工具
   registerBuiltinTools()
@@ -77,4 +85,5 @@ app.on('window-all-closed', () => {
 app.on('will-quit', () => {
   // 关闭数据库
   closeDb()
+  closeCheckpointStore()
 })
