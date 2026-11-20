@@ -1,4 +1,4 @@
-import { readFileTool } from './readFile'
+import { readFileTool } from './impl/readFile'
 import type { StructuredToolInterface } from '@langchain/core/tools'
 
 /**

@@ -3,18 +3,15 @@ import type { AIMessageChunk } from '@langchain/core/messages'
 import type { ToolCall } from '@langchain/core/messages/tool'
 import type { AgentEvent } from '@shared/types/agents'
 import type { ContentBlock, MessageUsage } from '@shared/types/messages'
-import { getRepository } from '@core/db'
-import { getModel } from '@core/llm/model'
 import { buildContext } from '@core/memory/build'
 import { extractText, extractReasoningDelta } from '@core/message/fromLangchain'
 import { toLangchainMessages } from '@core/message/toLangchain'
 import { generateTitle } from './title'
-import { activeTools } from '@core/tools'
 import { executeToolCall } from '@core/tools/execute'
-import { createRepeatGuard } from '@core/tools/repeatGuard'
 import { appendAgentLog } from '@core/log'
 import { maybeCompact } from '@core/memory/compact'
 import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@core/llm/catalog'
+import initLoop from './init'
 /**
  * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
  *
@@ -23,52 +20,39 @@ import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@c
  * 2. 每个 tool-call 都必须有一条 tool 消息——provider 缺一条下一次请求直接 400。
  */
 
-/**
- * 安全阀。设计上「没有步数上限」，但 C5 的重复调用提醒还没做，
- * 无上限时模型可能绕不出去把应用挂死。
- * TODO(C5): 重复调用提醒落地后删掉它，改用软提醒。
- */
-const SAFETY_MAX_STEPS = 40
-
 export async function sendMessage(
+  /** 会话ID */
   conversationId: string,
+  /** 发送的消息 */
   text: string,
+  /** 发送消息的回调 */
   emit: (event: AgentEvent) => void,
+  /** 中断信号 */
   signal?: AbortSignal
 ): Promise<void> {
-  const repo = getRepository()
-
   /**
-   * 用户是否点了停止。
-   * 必须抽成函数：AbortSignal.aborted 是 readonly，TS 会在第一处判断后
-   * 把它收窄成 false，后面再写 === true 会报「类型没有重叠」。
+   * 初始化
+   * 1. 初始化操作数据库
+   * 2. 提供中断信号
+   * 3. 落用户消息并回显
+   * 4. 首轮对话设置对话标题
+   * 5. 初始化模型
    */
-  const isAborted = (): boolean => signal?.aborted === true
-  // 重复调用计数：每次 sendMessage 新建 → 新的用户消息天然清零
-  const repeatGuard = createRepeatGuard()
-
-  // 1. 落用户消息并回显
-  const userMessage = await repo.appendMessage(conversationId, {
-    role: 'user',
-    content: [{ type: 'text', text }]
+  const {
+    /** 数据库操作对象 */
+    repo,
+    /** 中断信号 函数 */
+    isAborted,
+    /** 是否是第一轮对话 */
+    isFirstTurn,
+    /** 模型对象 */
+    model
+  } = await initLoop({
+    conversationId,
+    text,
+    signal,
+    emit
   })
-  emit({ type: 'user-message', conversationId, message: userMessage })
-
-  // 2. 首轮：截断标题先顶上，模型跑完再异步覆盖
-  const isFirstTurn = (await repo.listMessages(conversationId)).length === 1
-  if (isFirstTurn) {
-    const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
-    if (fallback.length > 0) {
-      await repo.updateConversationTitle(conversationId, fallback)
-      emit({ type: 'title', conversationId, title: fallback })
-    }
-  }
-
-  // 3. 工具与模型：每次请求现取，热插拔下一轮生效
-  const tools = activeTools()
-  const model = await getModel()
-  // bindTools 在 BaseChatModel 上是可选成员，必须先判存在
-  const bound = tools.length > 0 && model.bindTools !== undefined ? model.bindTools(tools) : model
 
   /**
    * 当前这一步的中间状态。
@@ -82,6 +66,7 @@ export async function sendMessage(
 
   /** 每步的原始模型输出，整轮结束后一次性落盘（排查用，见 log.ts） */
   const rawSteps: unknown[] = []
+
   /** 落盘用的错误信息，finally 里要用 */
   let logError: string | undefined
 
@@ -116,7 +101,7 @@ export async function sendMessage(
       stepState.partial = ''
       emit({ type: 'assistant-start', conversationId, messageId: assistantId })
 
-      const stream = await bound.stream(messages, { signal })
+      const stream = await model.stream(messages, { signal })
 
       let reply = ''
       let reasoning = ''
@@ -228,40 +213,21 @@ export async function sendMessage(
         emit({ type: 'tool-start', conversationId, toolCallId: callId, name: call.name })
         const result = await executeToolCall(call, signal)
         await appendToolMessage(callId, result)
-
-        // 重复调用提醒：命中阈值就插一条 system 消息，不阻止执行。
-        // 放在 tool 结果之后，是为了不破坏「assistant(tool_calls) → tool」的协议相邻关系
-        const reminder = repeatGuard.record(call.name, call.args ?? {})
-        if (reminder !== null) {
-          await repo.appendMessage(conversationId, {
-            role: 'system',
-            content: [{ type: 'text', text: reminder }]
-          })
-        }
       }
 
       // 工具跑完后被停止：这一轮的 assistant 早已落库，不再重复落 aborted
       if (isAborted()) return
-
-      // 7. 安全阀
-      if (step >= SAFETY_MAX_STEPS) {
-        await repo.appendMessage(conversationId, {
-          role: 'system',
-          content: [{ type: 'text', text: `本轮已连续调用工具 ${step} 次仍未收敛，已主动停止。` }]
-        })
-        return
-      }
     }
   } catch (err) {
     logError = err instanceof Error ? err.message : String(err)
-    // 路径 B：模型接口抛了 AbortError
+    // 用户中断对话
     if (isAborted()) {
       if (stepState.persisted) return
       await finishAborted(stepState.messageId ?? randomUUID(), stepState.partial)
       return
     }
 
-    // 真错误：已落库的不能再 append 同一个 id（主键冲突），另插一条 error 消息
+    // 其他错误
     const errorMessage = await repo.appendMessage(conversationId, {
       id: stepState.persisted ? undefined : stepState.messageId,
       role: 'assistant',
@@ -282,7 +248,7 @@ export async function sendMessage(
     })
     throw err
   } finally {
-    // 整轮结束后把原始输出追加到 log/log.txt；写失败不影响对话（appendAgentLog 内部吞错）
+    // 整轮结束后把原始输出追加到 log/log.txt
     await appendAgentLog({ conversationId, steps: rawSteps, error: logError })
   }
 
