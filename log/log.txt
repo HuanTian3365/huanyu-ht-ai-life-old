@@ -505,3 +505,484 @@ steps: 1
   }
 }
 
+==========
+time: 2026-11-20T16:49:13.094Z
+conversation: 7c705ed4-25b3-4067-82a1-551c4ff95e64
+steps: 1
+--- step 1 ---
+{
+  "content": "1+1 等于 2。",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 24,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 102,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 102,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 126
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 51,
+    "output_tokens": 12,
+    "total_tokens": 63,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T16:52:58.012Z
+conversation: c765d873-18f7-46bc-9b93-42c788abddc7
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 506,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 506,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 532
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T16:53:54.229Z
+conversation: d3546b79-9c99-4467-b9f0-fed56869d632
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 122,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 506,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 532
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T16:54:41.348Z
+conversation: a3eb7d45-0fde-4119-a81b-cf3c49b7f28f
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 92,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 476,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 502
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T16:55:46.811Z
+conversation: 0a9294ec-9e0a-4191-bc37-2314fe24baab
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 92,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 476,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 502
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T16:57:22.233Z
+conversation: 32f2bea2-0dd7-403e-a7ad-ea5bfe57c77e
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 92,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 476,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 502
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T16:58:30.298Z
+conversation: a99d96ed-57dc-421e-bca3-8f04675094ec
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 92,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 476,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 502
+    }
+  },
+  "usage_metadata": null
+}
+
+==========
+time: 2026-11-20T17:01:15.019Z
+conversation: d9747c08-b1e5-46da-ae6b-45316b89cd27
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "prompt": 0,
+    "completion": 0,
+    "finish_reason": "tool_calls",
+    "model_name": "glm-5.3-flash",
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 498,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 498,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 524
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 249,
+    "output_tokens": 13,
+    "total_tokens": 262,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T17:01:54.573Z
+conversation: cbef7d2f-7f3a-406f-a7d0-7c591b71b1e7
+steps: 1
+--- step 1 ---
+{
+  "content": "",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "prompt": 0,
+    "completion": 0,
+    "finish_reason": "tool_calls",
+    "model_name": "glm-5.3-flash",
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 26,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 114,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 498,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 524
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 249,
+    "output_tokens": 13,
+    "total_tokens": 262,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 192
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
