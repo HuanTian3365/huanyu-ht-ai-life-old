@@ -62,7 +62,16 @@ export function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): Cha
       // 直接追加，保证最终能看到这条消息。
       return [...messages, event.message]
     }
+    case 'tool-start':
+      // 工具开始执行：暂不改列表，结果到达时由 tool-end 追加
+      // TODO(后期): 在对应 tool-call block 旁显示「执行中」
+      return messages
 
+    case 'tool-end':
+      // 与 user-message 同理去重：刷新后重新拉过库就不重复追加
+      return messages.some((m) => m.id === event.message.id)
+        ? messages
+        : [...messages, event.message]
     case 'title':
       // 标题由 useSessionList 负责，这里不处理
       return messages

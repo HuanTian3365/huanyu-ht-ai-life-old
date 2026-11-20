@@ -1,17 +1,32 @@
 import { randomUUID } from 'node:crypto'
+import type { AIMessageChunk } from '@langchain/core/messages'
+import type { ToolCall } from '@langchain/core/messages/tool'
 import type { AgentEvent } from '@shared/types/agents'
-import type { MessageUsage } from '@shared/types/messages'
+import type { ContentBlock, MessageUsage } from '@shared/types/messages'
 import { getRepository } from '@core/db'
 import { getModel } from '@core/llm/model'
 import { buildContext } from '@core/memory/build'
 import { extractText } from './fromLangchain'
 import { toLangchainMessages } from './toLangchain'
 import { generateTitle } from './title'
+import { activeTools } from './tools'
+import { executeToolCall } from './tools/execute'
 
 /**
- * 一轮对话：落用户消息 → 流式调用模型 → 落助手消息。
- * 只做编排，具体工具都在兄弟文件里（toLangchain / fromLangchain / title）。
+ * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
+ *
+ * 两条硬规则（设计文档 §6）：
+ * 1. 先落 assistant 再执行工具——工具跑到一半崩了，也知道发起过什么调用；
+ * 2. 每个 tool-call 都必须有一条 tool 消息——provider 缺一条下一次请求直接 400。
  */
+
+/**
+ * 安全阀。设计上「没有步数上限」，但 C5 的重复调用提醒还没做，
+ * 无上限时模型可能绕不出去把应用挂死。
+ * TODO(C5): 重复调用提醒落地后删掉它，改用软提醒。
+ */
+const SAFETY_MAX_STEPS = 40
+
 export async function sendMessage(
   conversationId: string,
   text: string,
@@ -19,23 +34,24 @@ export async function sendMessage(
   signal?: AbortSignal
 ): Promise<void> {
   const repo = getRepository()
-  // 1.声明：assistantId
-  const assistantId = randomUUID()
 
-  // 2.落地用户消息,并且把消息回推给界面
+  /**
+   * 用户是否点了停止。
+   * 必须抽成函数：AbortSignal.aborted 是 readonly，TS 会在第一处判断后
+   * 把它收窄成 false，后面再写 === true 会报「类型没有重叠」。
+   */
+  const isAborted = (): boolean => signal?.aborted === true
+
+  // 1. 落用户消息并回显
   const userMessage = await repo.appendMessage(conversationId, {
     role: 'user',
     content: [{ type: 'text', text }]
   })
   emit({ type: 'user-message', conversationId, message: userMessage })
 
-  // 3.声明开始模型调用
-  emit({ type: 'assistant-start', conversationId, messageId: assistantId })
-
-  // 4. 每轮重读历史，不维护内存数组
-  const history = await repo.listMessages(conversationId)
-  const messages = toLangchainMessages(buildContext(history))
-  if (history.length === 1) {
+  // 2. 首轮：截断标题先顶上，模型跑完再异步覆盖
+  const isFirstTurn = (await repo.listMessages(conversationId)).length === 1
+  if (isFirstTurn) {
     const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
     if (fallback.length > 0) {
       await repo.updateConversationTitle(conversationId, fallback)
@@ -43,68 +59,151 @@ export async function sendMessage(
     }
   }
 
-  // 输出内容
-  let reply = ''
+  // 3. 工具与模型：每次请求现取，热插拔下一轮生效
+  const tools = activeTools()
+  const model = await getModel()
+  // bindTools 在 BaseChatModel 上是可选成员，必须先判存在
+  const bound = tools.length > 0 && model.bindTools !== undefined ? model.bindTools(tools) : model
+
+  /**
+   * 当前这一步的中间状态。
+   * 放对象里而不是 let 变量：catch 需要读它，而 let 变量会被
+   * no-useless-assignment 判成「赋值后没有被读」。
+   */
+  const stepState: { messageId?: string; persisted: boolean; partial: string } = {
+    persisted: false,
+    partial: ''
+  }
+
   try {
-    const model = await getModel()
-    // 5. 流式调用模型
-    const stream = await model.stream(messages, { signal })
-    let usage: MessageUsage | undefined
+    for (let step = 1; ; step += 1) {
+      // 上一轮已完整落库，这里再停没有半截内容，不落 aborted（否则界面多一个空气泡）
+      if (isAborted()) return
 
-    // 6.遍历流式输出
-    for await (const chunk of stream) {
-      const delta = extractText(chunk.content)
-      // 空delta直接跳过
-      if (delta === '') continue
-      reply += delta
-      // 7.输出回推给界面
-      emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
+      // 每步重读历史，不维护内存数组——工具结果刚落库，这一读就拿到
+      const history = await repo.listMessages(conversationId)
+      const messages = toLangchainMessages(buildContext(history))
 
-      // 8.获取用量
-      if (chunk.usage_metadata != null) {
-        usage = {
-          inputTokens: chunk.usage_metadata.input_tokens,
-          outputTokens: chunk.usage_metadata.output_tokens,
-          totalTokens: chunk.usage_metadata.total_tokens
+      const assistantId = randomUUID()
+      stepState.messageId = assistantId
+      stepState.persisted = false
+      stepState.partial = ''
+      emit({ type: 'assistant-start', conversationId, messageId: assistantId })
+
+      const stream = await bound.stream(messages, { signal })
+
+      let reply = ''
+      let aggregate: AIMessageChunk | undefined
+      let usage: MessageUsage | undefined
+
+      for await (const chunk of stream) {
+        // 累积完整 chunk：流式下工具调用是分片的 tool_call_chunks，拼完才有完整 args
+        aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
+        const delta = extractText(chunk.content)
+        if (delta !== '') {
+          reply += delta
+          emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
+        }
+        if (chunk.usage_metadata != null) {
+          usage = {
+            inputTokens: chunk.usage_metadata.input_tokens,
+            outputTokens: chunk.usage_metadata.output_tokens,
+            totalTokens: chunk.usage_metadata.total_tokens
+          }
         }
       }
-    }
-    // 路径 A：流正常结束，但用户中途点了停止
-    // （有些模型接口被 abort 后不抛错，只是安静地结束迭代）
-    if (signal?.aborted === true) {
-      await finishAborted()
-      return
-    }
-    // 9.落地模型输出
-    const assistantMessage = await repo.appendMessage(conversationId, {
-      id: assistantId,
-      role: 'assistant',
-      content: [{ type: 'text', text: reply }],
-      metadata: {
-        model: process.env.API_MODEL,
-        usage
+
+      // 路径 A：流正常结束但用户已点停止 —— 这里有半截内容，要落 aborted
+      if (isAborted()) {
+        await finishAborted(assistantId, reply)
+        return
       }
-    })
-    // 10.结束模型调用
-    emit({
-      type: 'assistant-end',
-      conversationId,
-      messageId: assistantId,
-      message: assistantMessage
-    })
-    if (history.length === 1) {
-      // 不 await：标题生成要再调一次模型，等它会让 send 晚返回
-      void generateTitle(conversationId, text, reply, emit)
+
+      const toolCalls: ToolCall[] = aggregate?.tool_calls ?? []
+
+      // 组装这条 assistant：正文 + 每个调用的 tool-call block
+      const content: ContentBlock[] = []
+      if (reply.length > 0) content.push({ type: 'text', text: reply })
+      for (const call of toolCalls) {
+        content.push({
+          type: 'tool-call',
+          id: call.id ?? randomUUID(),
+          name: call.name,
+          arguments: JSON.stringify(call.args ?? {})
+        })
+      }
+      if (content.length === 0) content.push({ type: 'text', text: '' })
+
+      // 4. 先落 assistant（含 tool-call），再执行
+      const assistantMessage = await repo.appendMessage(conversationId, {
+        id: assistantId,
+        role: 'assistant',
+        content,
+        metadata: {
+          model: process.env.API_MODEL,
+          usage,
+          turn: step,
+          phase: toolCalls.length > 0 ? 'commentary' : 'final_answer'
+        }
+      })
+      stepState.persisted = true
+      stepState.partial = reply
+      emit({
+        type: 'assistant-end',
+        conversationId,
+        messageId: assistantId,
+        message: assistantMessage
+      })
+
+      // 5. 没有工具调用 → 本轮结束
+      if (toolCalls.length === 0) {
+        if (isFirstTurn) void generateTitle(conversationId, text, reply, emit)
+        return
+      }
+
+      // 6. 串行执行（maxParallelToolCalls = 1）
+      for (const call of toolCalls) {
+        const callId = call.id ?? randomUUID()
+
+        // 中断：剩余调用补一条「未执行」，否则历史悬空 → 下次请求 400
+        if (isAborted()) {
+          await appendToolMessage(callId, {
+            ok: false,
+            text: 'Error: 用户中断，这次调用没有执行',
+            code: 'TOOL_NOT_STARTED',
+            durationMs: 0
+          })
+          continue
+        }
+
+        emit({ type: 'tool-start', conversationId, toolCallId: callId, name: call.name })
+        const result = await executeToolCall(call, signal)
+        await appendToolMessage(callId, result)
+      }
+
+      // 工具跑完后被停止：这一轮的 assistant 早已落库，不再重复落 aborted
+      if (isAborted()) return
+
+      // 7. 安全阀
+      if (step >= SAFETY_MAX_STEPS) {
+        await repo.appendMessage(conversationId, {
+          role: 'system',
+          content: [{ type: 'text', text: `本轮已连续调用工具 ${step} 次仍未收敛，已主动停止。` }]
+        })
+        return
+      }
     }
   } catch (err) {
     // 路径 B：模型接口抛了 AbortError
-    if (signal?.aborted === true) {
-      await finishAborted()
+    if (isAborted()) {
+      if (stepState.persisted) return
+      await finishAborted(stepState.messageId ?? randomUUID(), stepState.partial)
       return
     }
-    // 模型失败也要在库里留痕
+
+    // 真错误：已落库的不能再 append 同一个 id（主键冲突），另插一条 error 消息
     const errorMessage = await repo.appendMessage(conversationId, {
-      id: assistantId,
+      id: stepState.persisted ? undefined : stepState.messageId,
       role: 'assistant',
       status: 'error',
       content: [
@@ -115,22 +214,49 @@ export async function sendMessage(
         }
       ]
     })
-    emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: errorMessage })
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      messageId: errorMessage.id,
+      message: errorMessage
+    })
     throw err
   }
 
   /**
-   * 用户主动停止：落一条 aborted 消息，不抛错。
-   * 抽成函数是因为「流正常结束但已 aborted」和「流抛 AbortError」两条路径都要调它。
+   * 落一条 tool 消息并回推。
+   *
+   * 失败也用 status: 'done'——toLangchain.ts 会跳过 status='error' 的消息，
+   * 而 provider 要求每个 tool_call 都有 tool 回复，跳过就 400。
+   * 失败信息放 metadata.isError / code，错误文本进正文。
    */
-  async function finishAborted(): Promise<void> {
+  async function appendToolMessage(
+    toolCallId: string,
+    result: { ok: boolean; text: string; code?: string; durationMs: number }
+  ): Promise<void> {
+    const toolMessage = await repo.appendMessage(conversationId, {
+      role: 'tool',
+      toolCallId,
+      content: [{ type: 'text', text: result.text }],
+      metadata: { isError: !result.ok, code: result.code, durationMs: result.durationMs }
+    })
+    emit({ type: 'tool-end', conversationId, toolCallId, message: toolMessage })
+  }
+
+  /** 用户主动停止：落一条 aborted 消息（带半截内容），不抛错 */
+  async function finishAborted(assistantId: string, partial: string): Promise<void> {
     const abortedMessage = await repo.appendMessage(conversationId, {
       id: assistantId,
       role: 'assistant',
       status: 'aborted',
-      content: [{ type: 'text', text: reply }], // 半截内容，可能为空字符串
+      content: [{ type: 'text', text: partial }],
       metadata: { model: process.env.API_MODEL }
     })
-    emit({ type: 'assistant-end', conversationId, messageId: assistantId, message: abortedMessage })
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      messageId: assistantId,
+      message: abortedMessage
+    })
   }
 }
