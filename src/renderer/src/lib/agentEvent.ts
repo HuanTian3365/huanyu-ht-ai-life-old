@@ -1,4 +1,4 @@
-import type { AgentEvent } from '@shared/types/agents'
+import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 import type { ChatMessage } from '@shared/types/messages'
 
 /**
@@ -7,11 +7,11 @@ import type { ChatMessage } from '@shared/types/messages'
  * 直接 (content[0] as {text:string}).text 在空数组上会抛错。
  */
 function appendDelta(content: ChatMessage['content'], delta: string): ChatMessage['content'] {
-  const first = content[0]
-  if (first !== undefined && first.type === 'text') {
-    return [{ type: 'text', text: first.text + delta }]
+  const last = content[content.length - 1]
+  if (last !== undefined && last.type === 'text') {
+    return [...content.slice(0, -1), { type: 'text', text: last.text + delta }]
   }
-  return [{ type: 'text', text: delta }]
+  return [...content, { type: 'text', text: delta }]
 }
 
 /**
@@ -67,4 +67,26 @@ export function applyAgentEvent(messages: ChatMessage[], event: AgentEvent): Cha
       // 标题由 useSessionList 负责，这里不处理
       return messages
   }
+}
+
+/**
+ * 把「正在生成中的一轮」做成占位消息接到历史末尾。
+ * id 必须用 main 侧那个 messageId，后续 delta 才能接上。
+ */
+export function applySnapshot(messages: ChatMessage[], snapshot: ActiveStream): ChatMessage[] {
+  if (messages.some((m) => m.id === snapshot.messageId)) return messages
+  return [
+    ...messages,
+    {
+      id: snapshot.messageId,
+      conversationId: snapshot.conversationId,
+      seq: Number.MAX_SAFE_INTEGER,
+      role: 'assistant',
+      content: snapshot.blocks,
+      status: 'done',
+      toolCallId: null,
+      metadata: null,
+      createdAt: snapshot.startedAt
+    }
+  ]
 }

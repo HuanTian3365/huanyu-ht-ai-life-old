@@ -17,7 +17,7 @@ interface Props {
   isLoading: boolean
   isSending: boolean
   error: string | null
-  onSend: (text: string) => Promise<void>
+  onSend: (text: string) => Promise<boolean>
   onAbort: () => Promise<void>
 }
 export default function MessageList({
@@ -51,8 +51,7 @@ export default function MessageList({
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">加载中…</div>
             )}
-            {error !== null && <div className="py-2 text-center text-sm text-red-600">{error}</div>}
-            {!isLoading && error === null && messages.length === 0 && (
+            {!isLoading && messages.length === 0 && (
               <div className="py-10 text-center text-sm text-muted-foreground">开始对话吧</div>
             )}
 
@@ -73,6 +72,12 @@ export default function MessageList({
             {/* 输入区 */}
             <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
               <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
+              <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
+                {error !== null && (
+                  <div className="pb-2 text-center text-sm text-red-600">{error}</div>
+                )}
+                <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
+              </div>
               <Composer
                 sendStatus={isSending ? 'send' : 'input'}
                 onSend={onSend}

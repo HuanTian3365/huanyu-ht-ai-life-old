@@ -1,10 +1,29 @@
 import { BrowserWindow } from 'electron'
 import { IPC } from '../../shared/ipc'
 import type { AgentEvent } from '../../shared/types/agents'
+import type { ContentBlock } from '../../shared/types/messages'
 import { sendMessage } from '../../core'
 
 /** 正在生成中的对话 → 它的 AbortController */
 const running = new Map<string, AbortController>()
+
+/** 正在生成中的一轮 → 已生成的内容。assistant-start 建、assistant-end 删 */
+interface LiveStream {
+  conversationId: string
+  messageId: string
+  blocks: ContentBlock[]
+  startedAt: number
+}
+const live = new Map<string, LiveStream>()
+
+/** 把一段 delta 追加到最后一个 text block 上 */
+function appendDeltaText(blocks: ContentBlock[], text: string): ContentBlock[] {
+  const last = blocks[blocks.length - 1]
+  if (last !== undefined && last.type === 'text') {
+    return [...blocks.slice(0, -1), { type: 'text', text: last.text + text }]
+  }
+  return [...blocks, { type: 'text', text }]
+}
 
 /**
  * 把 core 推出来的事件转发给所有渲染进程。
@@ -12,6 +31,29 @@ const running = new Map<string, AbortController>()
  * 因为 main/index.ts 里 mount(ipcMain) 在 createWindow() 之前调用，那时还没有窗口。
  */
 function broadcast(event: AgentEvent): void {
+  switch (event.type) {
+    case 'assistant-start':
+      live.set(event.conversationId, {
+        conversationId: event.conversationId,
+        messageId: event.messageId,
+        blocks: [],
+        startedAt: Date.now()
+      })
+      break
+    case 'assistant-delta': {
+      const current = live.get(event.conversationId)
+      if (current !== undefined && current.messageId === event.messageId) {
+        current.blocks = appendDeltaText(current.blocks, event.text)
+      }
+      break
+    }
+    case 'assistant-end':
+      live.delete(event.conversationId)
+      break
+    default:
+      break
+  }
+
   for (const win of BrowserWindow.getAllWindows()) {
     win.webContents.send(IPC.agent.event, event)
   }
@@ -47,5 +89,12 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     }
     // 没有正在跑的流就算了，不报错
     running.get(conversationId)?.abort()
+  })
+
+  ipcMain.handle(IPC.agent.snapshot, (_event, conversationId: unknown) => {
+    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+      throw new Error('agent.snapshot: conversationId 必须是非空字符串')
+    }
+    return live.get(conversationId) ?? null
   })
 }

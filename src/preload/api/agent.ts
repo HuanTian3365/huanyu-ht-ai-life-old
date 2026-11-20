@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
-import type { AgentEvent } from '../../shared/types/agents'
+import type { AgentEvent, ActiveStream } from '../../shared/types/agents'
 
 const agentApi = {
   send: (conversationId: string, text: string): Promise<void> =>
@@ -21,7 +21,10 @@ const agentApi = {
     return (): void => {
       ipcRenderer.removeListener(IPC.agent.event, listener)
     }
-  }
+  },
+
+  snapshot: (conversationId: string): Promise<ActiveStream | null> =>
+    ipcRenderer.invoke(IPC.agent.snapshot, conversationId)
 }
 
 export default agentApi

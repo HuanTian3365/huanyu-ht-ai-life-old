@@ -24,5 +24,6 @@ export const dialogApi = {
 export const agentApi = {
   send: (conversationId: string, text: string) => window.api.agent.send(conversationId, text),
   abort: (conversationId: string) => window.api.agent.abort(conversationId),
-  onEvent: (callback: (event: AgentEvent) => void) => window.api.agent.onEvent(callback)
+  onEvent: (callback: (event: AgentEvent) => void) => window.api.agent.onEvent(callback),
+  snapshot: (conversationId: string) => window.api.agent.snapshot(conversationId)
 }

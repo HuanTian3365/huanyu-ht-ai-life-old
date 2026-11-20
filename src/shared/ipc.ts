@@ -8,7 +8,9 @@ export const IPC = {
     // 中断
     abort: 'agent:abort',
     // 事件
-    event: 'agent:event'
+    event: 'agent:event',
+    // 进行中的一轮快照
+    snapshot: 'agent:snapshot'
   },
   /** 会话 */
   session: {

@@ -1,4 +1,4 @@
-import type { ChatMessage } from './messages'
+import type { ChatMessage, ContentBlock } from './messages'
 
 export type AgentEvent =
   | /** 用户发送消息 */ { type: 'user-message'; conversationId: string; message: ChatMessage }
@@ -16,3 +16,12 @@ export type AgentEvent =
       message: ChatMessage
     }
   | /** 标题事件 */ { type: 'title'; conversationId: string; title: string }
+
+/** 正在生成中的一轮的快照（进程内，应用重启即失效） */
+export interface ActiveStream {
+  conversationId: string
+  /** 必须等于 core 生成的 assistantId，占位消息靠它接住后续 delta */
+  messageId: string
+  blocks: ContentBlock[]
+  startedAt: number
+}

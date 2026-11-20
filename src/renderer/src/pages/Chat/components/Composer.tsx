@@ -21,7 +21,7 @@ import { ChatSendStatus } from '../type'
 
 interface Props {
   sendStatus: ChatSendStatus
-  onSend: (value: string) => void
+  onSend: (value: string) => Promise<boolean>
   onQueue: (value: string) => void
   onInterrupt: () => void
 }
@@ -39,11 +39,17 @@ export default function Composer({
   const [model, setModel] = useState('gpt-5')
   const [effort, setEffort] = useState('medium')
 
-  function handleAction(): void {
+  async function handleAction(): Promise<void> {
     if (sendStatus === 'input') {
-      onSend(text) // 发送
+      const pending = text
+      if (pending.trim() === '') return
+      // 先清空：agent:send 的 Promise 要等整轮结束才 resolve，不能等它
       setText('')
+      const sent = await onSend(pending)
+      // 没发出去就把原文放回（用户已重新输入则不覆盖）
+      if (!sent) setText((current) => (current === '' ? pending : current))
     } else if (text.length > 0) {
+      console.log('queue', text)
       onQueue(text) // 排队
       setText('')
     } else {
@@ -106,7 +112,7 @@ export default function Composer({
           </DropdownMenu>
           <Button
             disabled={text.length === 0 && sendStatus === 'input'}
-            onClick={handleAction}
+            onClick={() => void handleAction()}
             type="submit"
             variant="default"
             className="ml-auto rounded-full"
