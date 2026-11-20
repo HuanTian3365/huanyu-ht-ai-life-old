@@ -11,13 +11,11 @@ export default function Sidebar(): React.JSX.Element {
     useSessionList()
   return (
     <SidebarShell>
-      <SidebarHeader onAddConversation={addConversation} />
+      <SidebarHeader onAddConversation={addConversation} isLoading={isLoading} />
       <SidebarSession
         sections={sections}
         isLoading={isLoading}
         error={error}
-        // isLoading={true}
-        // error={'错误信息'}
         onAddConversation={addConversation}
         onAddWorkspace={addWorkspace}
         onToggleOpen={toggleWorkspaceOpen}

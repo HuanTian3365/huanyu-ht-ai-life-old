@@ -7,8 +7,9 @@ import {
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import SidebarSessionGroup from './SidebarSessionGroup'
-import type { ScopeSection } from '@renderer/lib/sessionTree'
 import SidebarSessionHeader from './SidebarSessionHeader'
+import { CircleX, Loader } from 'lucide-react'
+import type { ScopeSection } from '@renderer/hooks/useSessionList'
 
 interface Props {
   sections: ScopeSection[]
@@ -29,11 +30,29 @@ export default function SidebarSession({
 }: Props): React.JSX.Element {
   return (
     <SidebarContent>
-      {isLoading && <p className="px-3 py-2 text-xs text-muted-foreground">加载中…</p>}
-      {error !== null && <p className="px-3 py-2 text-xs text-destructive">{error}</p>}
-
+      {/* 加载状态 */}
+      {isLoading && (
+        <div className="px-2">
+          <hr className="border-t border-muted-foreground my-4" />
+          <div className="flex flex-row gap-2 items-center">
+            <Loader size={12} />
+            <p className=" text-xs text-muted-foreground">加载对话中...</p>
+          </div>
+        </div>
+      )}
+      {/* 错误信息 */}
+      {error !== null && (
+        <div className="px-2">
+          <hr className="border-t border-muted-foreground my-4" />
+          <div className="flex flex-row gap-2 items-center text-destructive">
+            <CircleX size={12} />
+            <p className=" text-xs text-destructive">加载失败: {error}</p>
+          </div>
+        </div>
+      )}
+      {/* 会话列表 */}
       {sections.map((section) => (
-        <SidebarGroup key={section.scope.id}>
+        <SidebarGroup className="py-0" key={section.scope.id}>
           <SidebarSessionHeader label={section.scope.label} onAddWorkspace={onAddWorkspace} />
           <SidebarGroupContent>
             <SidebarMenu>

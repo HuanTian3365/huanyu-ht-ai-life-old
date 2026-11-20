@@ -124,7 +124,6 @@ export async function sendMessage(
       let usage: MessageUsage | undefined
 
       for await (const chunk of stream) {
-        console.log(chunk)
         // 累积完整 chunk：流式下工具调用是分片的 tool_call_chunks，拼完才有完整 args
         aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
         reasoning += extractReasoningDelta(chunk)

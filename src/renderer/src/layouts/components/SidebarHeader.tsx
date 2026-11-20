@@ -9,10 +9,11 @@ import { NavLink } from 'react-router'
 import iconUrl from '@renderer/assets/icon.png'
 
 interface Props {
+  isLoading: boolean
   onAddConversation: (workspaceId: string | null) => Promise<void>
 }
 
-export default function SidebarHeader({ onAddConversation }: Props): React.JSX.Element {
+export default function SidebarHeader({ isLoading, onAddConversation }: Props): React.JSX.Element {
   return (
     <SidebarHeaderShell className="pb-0">
       <SidebarMenu>
@@ -30,6 +31,7 @@ export default function SidebarHeader({ onAddConversation }: Props): React.JSX.E
         </SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton
+            disabled={isLoading}
             className="bg-[#aaaaaa33] mt-4"
             onClick={() => void onAddConversation(null)}
           >
