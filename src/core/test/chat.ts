@@ -10,7 +10,7 @@ import { sendMessage, closeDb, getRepository, openDb } from '@core'
 
 const prompt = process.argv[2] ?? '你好，简单介绍一下你自己'
 
-openDb(':memory:')
+await openDb(':memory:')
 const repo = getRepository()
 
 try {

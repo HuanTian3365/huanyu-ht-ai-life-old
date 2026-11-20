@@ -2,7 +2,7 @@ import type { Conversation, Group, Workspace } from '@shared/types/db'
 import type { MessageView, MessageMetadata } from '@shared/types/messages'
 import { parseBlocksFromText } from '@core/message/blocks'
 
-/** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
+/** 数据库行是 unknown 系类型，统一别名后逐字段断言 */
 export type Row = Record<string, unknown>
 
 /** 转换行数据为 Workspace（第一层：工作区） */

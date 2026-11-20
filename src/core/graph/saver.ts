@@ -1,46 +1,411 @@
-import type { SqliteSaver } from '@langchain/langgraph-checkpoint-sqlite'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import type { RunnableConfig } from '@langchain/core/runnables'
+import {
+  BaseCheckpointSaver,
+  TASKS,
+  WRITES_IDX_MAP,
+  compareWritesSortKeys,
+  copyCheckpoint,
+  maxChannelVersion,
+  writesSortKey
+} from '@langchain/langgraph-checkpoint'
+import type {
+  Checkpoint,
+  CheckpointMetadata,
+  CheckpointPendingWrite,
+  CheckpointTuple,
+  PendingWrite
+} from '@langchain/langgraph-checkpoint'
+import type { Statement } from 'better-sqlite3'
+import { getDb } from '@core/db'
+import type { Db } from '@core/db/types'
 
 /**
  * LangGraph 的 checkpointer：对话状态的唯一权威存储。
  *
- * 这个消息体系里「历史」不再是一张消息表，而是图状态快照：
- * 每跑完一个 super-step，LangGraph 就把整份 state（含 messages 数组）写进
- * `checkpoints` / `writes` 两张表。想「回到某一步重新生成」，靠的就是这些快照。
+ * 为什么是「自己实现」而不是用官方的 `@langchain/langgraph-checkpoint-sqlite`：
+ * 官方那个把表名写死成 `checkpoints` / `writes`，没有配置项。本项目要求所有表
+ * 统一 `hy_` 前缀，所以照官方实现（v1.2.3 的 dist/index.js）移植了一份，
+ * 逻辑与 SQL 保持一致，只把表名换成 `hy_checkpoints` / `hy_writes`。
+ * 官方改了实现时要跟着对一遍——这里不是黑盒，是复制品。
  *
- * 两个依赖都是 `await import()` 动态加载的，不能写成顶层 import：
- * - `better-sqlite3` 是原生模块，只能按 Electron 的 ABI 编译，纯 Node 下加载会直接崩；
- * - core 的其余部分要能脱离 Electron 单独跑（`pnpm test` 走的是纯 Node）。
- * 所以把它们的解析推迟到「真的要打开存储」那一刻。
+ * 它和业务表（`hy_workspace` / `hy_group` / `hy_conversation`）共用同一个
+ * 数据库文件和同一个连接，由 `db/index.ts` 的 `openDb()` 打开。
  *
- * 装完依赖后必须跑 `electron-builder install-app-deps`（postinstall 已包含），
- * 它才会按 Electron 的 ABI 编译；单独 `pnpm rebuild` 编出来的是系统 Node 的 ABI。
+ * 表结构（与 LangGraph 的 checkpoint 格式绑定，不要随意改列）：
+ * - `hy_checkpoints`：每个 super-step 一份完整 state 快照
+ * - `hy_writes`：节点写出的 pending write，以及中断时的 task 记录
  */
 
-/** better-sqlite3 连接里我们只用到 close() */
-interface ClosableDb {
-  close(): void
+const CHECKPOINTS = 'hy_checkpoints'
+const WRITES = 'hy_writes'
+
+/** pending_writes 子查询里逐行取出的列 */
+interface WriteColumn {
+  task_id: string
+  channel: string
+  type: string | null
+  value: string | null
+  task_path?: string
+  idx: number | null
 }
 
-let db: ClosableDb | null = null
+/** 一条 checkpoint 行（含聚合出来的子查询列） */
+interface CheckpointRow {
+  thread_id: string
+  checkpoint_ns: string
+  checkpoint_id: string
+  parent_checkpoint_id: string | null
+  type: string | null
+  checkpoint: Buffer
+  metadata: Buffer
+  pending_writes: string
+  pending_sends: string
+}
+
+/**
+ * 把 pending write 按 LangGraph 的执行顺序排好。
+ *
+ * 排序放在 JS 里做，不交给 SQL——这样结果不依赖数据库的排序规则，
+ * 和实际执行顺序（`writesSortKey`）永远一致。
+ */
+function sortPendingWriteColumns(columns: WriteColumn[]): WriteColumn[] {
+  return columns
+    .map((column) => ({
+      key: writesSortKey(column.task_path ?? '', column.task_id, column.idx ?? 0),
+      column
+    }))
+    .sort((a, b) => compareWritesSortKeys(a.key, b.key))
+    .map(({ column }) => column)
+}
+
+export class SqliteSaver extends BaseCheckpointSaver {
+  private readonly db: Db
+  private ready = false
+  private stmtWithoutId!: Statement
+  private stmtWithId!: Statement
+  private putStmt!: Statement
+
+  constructor(db: Db) {
+    super()
+    this.db = db
+  }
+
+  /** 建表 + 预编译查询。第一次用到时才执行（图可能整轮不落库） */
+  private ensureSchema(): void {
+    if (this.ready) return
+
+    this.db.exec(`
+CREATE TABLE IF NOT EXISTS ${CHECKPOINTS} (
+  thread_id TEXT NOT NULL,
+  checkpoint_ns TEXT NOT NULL DEFAULT '',
+  checkpoint_id TEXT NOT NULL,
+  parent_checkpoint_id TEXT,
+  type TEXT,
+  checkpoint BLOB,
+  metadata BLOB,
+  PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
+);`)
+
+    this.db.exec(`
+CREATE TABLE IF NOT EXISTS ${WRITES} (
+  thread_id TEXT NOT NULL,
+  checkpoint_ns TEXT NOT NULL DEFAULT '',
+  checkpoint_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  task_path TEXT NOT NULL DEFAULT '',
+  idx INTEGER NOT NULL,
+  channel TEXT NOT NULL,
+  type TEXT,
+  value BLOB,
+  PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+);`)
+
+    this.stmtWithoutId = this.db.prepare(this.buildSelect(false))
+    this.stmtWithId = this.db.prepare(this.buildSelect(true))
+    this.putStmt = this.db.prepare(
+      `INSERT OR REPLACE INTO ${CHECKPOINTS}
+       (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    this.ready = true
+  }
+
+  /** 官方实现里的那条大 SELECT，原样保留（含 pending_writes / pending_sends 两个子查询） */
+  private buildSelect(withCheckpointId: boolean): string {
+    return `
+  SELECT
+    thread_id,
+    checkpoint_ns,
+    checkpoint_id,
+    parent_checkpoint_id,
+    type,
+    checkpoint,
+    metadata,
+    (
+      SELECT json_group_array(
+        json_object(
+          'task_id', pw.task_id,
+          'channel', pw.channel,
+          'type', pw.type,
+          'value', CAST(pw.value AS TEXT),
+          'task_path', pw.task_path,
+          'idx', pw.idx
+        )
+      )
+      FROM ${WRITES} as pw
+      WHERE pw.thread_id = ${CHECKPOINTS}.thread_id
+        AND pw.checkpoint_ns = ${CHECKPOINTS}.checkpoint_ns
+        AND pw.checkpoint_id = ${CHECKPOINTS}.checkpoint_id
+    ) as pending_writes,
+    (
+      SELECT json_group_array(
+        json_object(
+          'type', ps.type,
+          'value', CAST(ps.value AS TEXT)
+        )
+      )
+      FROM ${WRITES} as ps
+      WHERE ps.thread_id = ${CHECKPOINTS}.thread_id
+        AND ps.checkpoint_ns = ${CHECKPOINTS}.checkpoint_ns
+        AND ps.checkpoint_id = ${CHECKPOINTS}.parent_checkpoint_id
+        AND ps.channel = '${TASKS}'
+      ORDER BY ps.idx
+    ) as pending_sends
+  FROM ${CHECKPOINTS}
+  WHERE thread_id = ? AND checkpoint_ns = ? ${
+    withCheckpointId ? 'AND checkpoint_id = ?' : 'ORDER BY checkpoint_id DESC LIMIT 1'
+  }`
+  }
+
+  /** 把一行还原成 CheckpointTuple */
+  private async rowToTuple(row: CheckpointRow): Promise<CheckpointTuple> {
+    const threadId = row.thread_id
+    const checkpointNs = row.checkpoint_ns
+
+    const pendingWrites: CheckpointPendingWrite[] = await Promise.all(
+      sortPendingWriteColumns(JSON.parse(row.pending_writes) as WriteColumn[]).map(
+        async (write): Promise<CheckpointPendingWrite> => [
+          write.task_id,
+          write.channel,
+          await this.serde.loadsTyped(write.type ?? 'json', write.value ?? '')
+        ]
+      )
+    )
+
+    const checkpoint = (await this.serde.loadsTyped(
+      row.type ?? 'json',
+      row.checkpoint
+    )) as Checkpoint
+
+    // v4 之前的快照把 pending sends 存在 channel_values 之外，读的时候补回去
+    if (checkpoint.v < 4 && row.parent_checkpoint_id !== null) {
+      await this.migratePendingSends(checkpoint, threadId, row.parent_checkpoint_id)
+    }
+
+    return {
+      checkpoint,
+      config: {
+        configurable: {
+          thread_id: threadId,
+          checkpoint_ns: checkpointNs,
+          checkpoint_id: row.checkpoint_id
+        }
+      },
+      metadata: (await this.serde.loadsTyped(
+        row.type ?? 'json',
+        row.metadata
+      )) as CheckpointMetadata,
+      parentConfig: row.parent_checkpoint_id
+        ? {
+            configurable: {
+              thread_id: threadId,
+              checkpoint_ns: checkpointNs,
+              checkpoint_id: row.parent_checkpoint_id
+            }
+          }
+        : undefined,
+      pendingWrites
+    }
+  }
+
+  async getTuple(config: RunnableConfig): Promise<CheckpointTuple | undefined> {
+    this.ensureSchema()
+    const { thread_id, checkpoint_ns = '', checkpoint_id } = config.configurable ?? {}
+    const args = [thread_id, checkpoint_ns]
+    if (checkpoint_id !== undefined) args.push(checkpoint_id)
+
+    const row = (checkpoint_id !== undefined ? this.stmtWithId : this.stmtWithoutId).get(
+      ...args
+    ) as CheckpointRow | undefined
+    if (row === undefined) return undefined
+
+    return this.rowToTuple(row)
+  }
+
+  async *list(
+    config: RunnableConfig,
+    options?: { limit?: number; before?: RunnableConfig; filter?: Record<string, unknown> }
+  ): AsyncGenerator<CheckpointTuple> {
+    this.ensureSchema()
+    const threadId = config.configurable?.thread_id
+    const checkpointNs = config.configurable?.checkpoint_ns
+
+    const where: string[] = []
+    const args: unknown[] = []
+    if (threadId) {
+      where.push('thread_id = ?')
+      args.push(threadId)
+    }
+    if (checkpointNs !== undefined && checkpointNs !== null) {
+      where.push('checkpoint_ns = ?')
+      args.push(checkpointNs)
+    }
+    if (options?.before?.configurable?.checkpoint_id !== undefined) {
+      where.push('checkpoint_id < ?')
+      args.push(options.before.configurable.checkpoint_id)
+    }
+
+    let sql = this.buildSelect(false).replace(
+      'WHERE thread_id = ? AND checkpoint_ns = ? ORDER BY checkpoint_id DESC LIMIT 1',
+      ''
+    )
+    if (where.length > 0) sql += `\nWHERE ${where.join(' AND ')}`
+    sql += '\nORDER BY checkpoint_id DESC'
+    if (options?.limit) sql += ` LIMIT ${Number.parseInt(String(options.limit), 10)}`
+
+    const rows = this.db.prepare(sql).all(...args) as CheckpointRow[]
+    for (const row of rows) {
+      yield this.rowToTuple(row)
+    }
+  }
+
+  async put(
+    config: RunnableConfig,
+    checkpoint: Checkpoint,
+    metadata: CheckpointMetadata
+  ): Promise<RunnableConfig> {
+    this.ensureSchema()
+    if (!config.configurable) throw new Error('put: 缺少 config.configurable')
+
+    const threadId = config.configurable.thread_id
+    const checkpointNs = config.configurable.checkpoint_ns ?? ''
+    if (typeof threadId !== 'string' || threadId === '') {
+      throw new Error('put: config.configurable 缺少 thread_id')
+    }
+
+    const prepared = copyCheckpoint(checkpoint)
+    const [[type1, serializedCheckpoint], [type2, serializedMetadata]] = await Promise.all([
+      this.serde.dumpsTyped(prepared),
+      this.serde.dumpsTyped(metadata)
+    ])
+    if (type1 !== type2) {
+      throw new Error('put: checkpoint 与 metadata 的序列化类型不一致')
+    }
+
+    this.putStmt.run(
+      threadId,
+      checkpointNs,
+      checkpoint.id,
+      config.configurable.checkpoint_id ?? null,
+      type1,
+      serializedCheckpoint,
+      serializedMetadata
+    )
+
+    return {
+      configurable: {
+        thread_id: threadId,
+        checkpoint_ns: checkpointNs,
+        checkpoint_id: checkpoint.id
+      }
+    }
+  }
+
+  async putWrites(
+    config: RunnableConfig,
+    writes: PendingWrite[],
+    taskId: string,
+    taskPath?: string
+  ): Promise<void> {
+    this.ensureSchema()
+    if (!config.configurable?.thread_id) throw new Error('putWrites: 缺少 thread_id')
+    if (!config.configurable?.checkpoint_id) throw new Error('putWrites: 缺少 checkpoint_id')
+
+    // 所有 channel 都是「可覆盖」的那些（如 __interrupt__）就用 OR REPLACE，否则 OR IGNORE
+    const conflict = writes.every(([channel]) => channel in WRITES_IDX_MAP)
+      ? 'OR REPLACE'
+      : 'OR IGNORE'
+    const stmt = this.db.prepare(
+      `INSERT ${conflict} INTO ${WRITES}
+       (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    const rows = await Promise.all(
+      writes.map(async (write, index) => {
+        const [type, serialized] = await this.serde.dumpsTyped(write[1])
+        return [
+          config.configurable?.thread_id,
+          config.configurable?.checkpoint_ns,
+          config.configurable?.checkpoint_id,
+          taskId,
+          taskPath ?? '',
+          WRITES_IDX_MAP[write[0]] ?? index,
+          write[0],
+          type,
+          serialized
+        ]
+      })
+    )
+
+    const tx = this.db.transaction((batch: unknown[][]) => {
+      for (const row of batch) stmt.run(...row)
+    })
+    tx(rows)
+  }
+
+  async deleteThread(threadId: string): Promise<void> {
+    this.ensureSchema()
+    const tx = this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM ${CHECKPOINTS} WHERE thread_id = ?`).run(threadId)
+      this.db.prepare(`DELETE FROM ${WRITES} WHERE thread_id = ?`).run(threadId)
+    })
+    tx()
+  }
+
+  /** v4 之前的快照：把父 checkpoint 的 pending sends 补回 channel_values */
+  private async migratePendingSends(
+    checkpoint: Checkpoint,
+    threadId: string,
+    parentCheckpointId: string
+  ): Promise<void> {
+    const row = this.db
+      .prepare(
+        `SELECT json_group_array(json_object('type', ps.type, 'value', CAST(ps.value AS TEXT))) as pending_sends
+         FROM ${WRITES} as ps
+         WHERE ps.thread_id = ? AND ps.checkpoint_id = ? AND ps.channel = '${TASKS}'
+         ORDER BY ps.idx`
+      )
+      .get(threadId, parentCheckpointId) as { pending_sends: string }
+
+    checkpoint.channel_values ??= {}
+    checkpoint.channel_values[TASKS] = await Promise.all(
+      (JSON.parse(row.pending_sends) as { type: string; value: string }[]).map(({ type, value }) =>
+        this.serde.loadsTyped(type, value)
+      )
+    )
+    checkpoint.channel_versions[TASKS] =
+      Object.keys(checkpoint.channel_versions).length > 0
+        ? maxChannelVersion(...Object.values(checkpoint.channel_versions))
+        : this.getNextVersion(undefined)
+  }
+}
+
 let saver: SqliteSaver | null = null
 
-/** 打开会话状态库并返回 checkpointer。进程内只开一次 */
-export async function openCheckpointStore(dbPath: string): Promise<SqliteSaver> {
+/** 打开 checkpointer（连到 openDb() 已经打开的那个库）。进程内只初始化一次 */
+export function openCheckpointStore(): SqliteSaver {
   if (saver !== null) return saver
-
-  const { default: Database } = await import('better-sqlite3')
-  const { SqliteSaver: SqliteSaverImpl } = await import('@langchain/langgraph-checkpoint-sqlite')
-
-  mkdirSync(dirname(dbPath), { recursive: true })
-  const instance = new Database(dbPath)
-  // WAL：读写不互斥，主进程流式写入时不挡渲染层查询
-  instance.pragma('journal_mode = WAL')
-  instance.pragma('busy_timeout = 5000')
-
-  db = instance
-  saver = new SqliteSaverImpl(instance)
+  saver = new SqliteSaver(getDb())
   return saver
 }
 
@@ -51,9 +416,7 @@ export function getCheckpointStore(): SqliteSaver {
   return saver
 }
 
+/** 只置空引用：连接的关闭归 closeDb()，这里不能重复 close */
 export function closeCheckpointStore(): void {
-  if (db === null) return
-  db.close()
-  db = null
   saver = null
 }

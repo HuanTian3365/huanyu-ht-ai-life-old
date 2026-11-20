@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
 import type { DbRepository } from '@core/db/service/types'
 import { DEFAULT_WORKSPACE_ID } from '@core/db/init/data'
+import type { Db } from '../../../types'
 import { toConversation, toGroup, toMessage, toWorkspace } from './converter'
 import type { Row } from './converter'
 import { nextConversationSortIndex } from './utils'
 
 /**
- * 基于 node:sqlite 的存储实现。
+ * 基于 better-sqlite3 的存储实现。
  * 数据库行 → 项目对象的转换全在 converter.ts，这里只写 SQL 和业务规则。
  *
  * 列表三层：hy_workspace（工作区）→ hy_group（分组）→ hy_conversation（对话）。
  */
-export function createSqliteRepository(db: DatabaseSync): DbRepository {
+export function createSqliteRepository(db: Db): DbRepository {
   return {
     async listWorkspaces() {
       const rows = db.prepare('SELECT * FROM hy_workspace ORDER BY sort_index ASC').all()

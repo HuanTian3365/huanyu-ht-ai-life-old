@@ -1,11 +1,11 @@
-import { DatabaseSync } from 'node:sqlite'
+import type { Db } from '../types'
 import { DDL, SCHEMA_VERSION } from './sql'
 import { DEFAULT_WORKSPACE } from './data'
 
 /**
  * 初始化数据
  */
-function initData(db: DatabaseSync): void {
+function initData(db: Db): void {
   const now = Date.now()
   // 初始化工作区
   const insertWorkspace = db.prepare(
@@ -31,7 +31,7 @@ function initData(db: DatabaseSync): void {
 }
 
 /** 数据库构建 */
-export default function migrate(db: DatabaseSync): void {
+export default function migrate(db: Db): void {
   // 读取数据库版本
   const storedVersion = readSchemaVersion(db)
 
@@ -66,7 +66,7 @@ export default function migrate(db: DatabaseSync): void {
 }
 
 /** 获取数据库版本 */
-function readSchemaVersion(db: DatabaseSync): number | undefined {
+function readSchemaVersion(db: Db): number | undefined {
   try {
     const row = db.prepare(`SELECT value FROM hy_meta WHERE key = 'schema_version'`).get() as
       { value: string } | undefined

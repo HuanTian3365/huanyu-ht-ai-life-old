@@ -23,6 +23,9 @@ importers:
       '@langchain/langgraph':
         specifier: ^1.7.5
         version: 1.7.5(@langchain/core@1.4.2(openai@7.60.0(undici@7.30.2)(zod@4.6.7)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@langchain/langgraph-checkpoint':
+        specifier: 1.2.3
+        version: 1.2.3(@langchain/core@1.4.2(openai@7.60.0(undici@7.30.2)(zod@4.6.7)))
       '@langchain/langgraph-checkpoint-sqlite':
         specifier: ^1.1.1
         version: 1.1.1(@langchain/core@1.4.2(openai@7.60.0(undici@7.30.2)(zod@4.6.7)))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.4.2(openai@7.60.0(undici@7.30.2)(zod@4.6.7))))
@@ -6170,7 +6173,7 @@ snapshots:
       es6-error: 4.1.1
       matcher: 3.0.0
       roarr: 2.15.4
-      semver: 7.7.4
+      semver: 7.8.6
       serialize-error: 7.0.1
     optional: true
 
@@ -7125,11 +7128,11 @@ snapshots:
 
   node-abi@4.40.0:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   node-api-version@0.2.1:
     dependencies:
-      semver: 7.7.4
+      semver: 7.8.6
 
   node-exports-info@1.6.2:
     dependencies:
@@ -7145,7 +7148,7 @@ snapshots:
       graceful-fs: 4.2.12
       nopt: 9.0.0
       proc-log: 6.1.0
-      semver: 7.7.4
+      semver: 7.8.6
       tar: 7.5.23
       tinyglobby: 0.2.17
       undici: 6.29.1

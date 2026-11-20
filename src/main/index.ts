@@ -56,11 +56,11 @@ app.whenReady().then(async () => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
-  // 初始化数据库
+  // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
   // TODO: 后期优化文件路径
-  openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
-  // 会话状态（LangGraph checkpoint）：对话消息的唯一权威存储
-  await openCheckpointStore(join(app.getAppPath(), 'data', 'checkpoints.db'))
+  await openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
+  // 会话状态：对话消息的唯一权威存储，连到上面那个库
+  openCheckpointStore()
 
   // 注册内置工具
   registerBuiltinTools()

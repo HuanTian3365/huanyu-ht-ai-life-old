@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { closeDb, getRepository, openDb } from '@core'
 import type { NewMessageInput } from '@shared/types/messages'
 
-const db = openDb(join(process.cwd(), 'data', 'workSpace.db'))
+const db = await openDb(join(process.cwd(), 'data', 'workSpace.db'))
 const repo = getRepository()
 
 /** 拿一个对话来放数据；库是空的就新建一个未分组对话 */

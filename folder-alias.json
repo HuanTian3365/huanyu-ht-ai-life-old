@@ -86,6 +86,9 @@
     "src/core/db/index.ts": {
         "description": "连接管理"
     },
+    "src/core/db/types.ts": {
+        "description": "连接类型"
+    },
     "src/core/db/init": {
         "description": "建库"
     },
