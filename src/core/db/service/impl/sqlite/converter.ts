@@ -1,24 +1,24 @@
-import type { Conversation, Scope, Workspace } from '@shared/types/db'
+import type { Conversation, Group, Workspace } from '@shared/types/db'
 import type { ChatMessage, MessageMetadata } from '@shared/types/messages'
 import { parseBlocksFromText } from '@core/message/blocks'
 
 /** node:sqlite 的行是 unknown 系类型，统一别名后逐字段断言 */
 export type Row = Record<string, unknown>
 
-/** 转换行数据为 Scope */
-export function toScope(row: Row): Scope {
+/** 转换行数据为 Workspace（第一层：工作区） */
+export function toWorkspace(row: Row): Workspace {
   return {
-    id: row.id as Scope['id'],
-    label: row.label as string,
+    id: row.id as Workspace['id'],
+    title: row.title as string,
     sortIndex: row.sort_index as number
   }
 }
 
-/** 转换行数据为 Workspace */
-export function toWorkspace(row: Row): Workspace {
+/** 转换行数据为 Group（第二层：分组，含默认分组） */
+export function toGroup(row: Row): Group {
   return {
-    id: row.id as string,
-    scopeId: row.scope_id as Workspace['scopeId'],
+    id: row.id as Group['id'],
+    workspaceId: row.workspace_id as Group['workspaceId'],
     title: row.title as string,
     path: (row.path ?? null) as string | null,
     defaultFlag: !!row.default_flag,
@@ -29,12 +29,12 @@ export function toWorkspace(row: Row): Workspace {
   }
 }
 
-/** 转换行数据为 Conversation */
+/** 转换行数据为 Conversation（第三层：对话） */
 export function toConversation(row: Row): Conversation {
   return {
     id: row.id as string,
-    scopeId: row.scope_id as Conversation['scopeId'],
-    workspaceId: (row.workspace_id ?? null) as string | null,
+    workspaceId: row.workspace_id as Conversation['workspaceId'],
+    groupId: (row.group_id ?? null) as string | null,
     title: row.title as string,
     sortIndex: row.sort_index as number,
     createdAt: row.created_at as number,

@@ -9,14 +9,18 @@ import {
 import SidebarSessionGroup from './SidebarSessionGroup'
 import SidebarSessionHeader from './SidebarSessionHeader'
 import { CircleX, Loader } from 'lucide-react'
-import type { ScopeSection } from '@renderer/hooks/useSessionList'
+import type { WorkspaceSection } from '@renderer/hooks/useSessionList'
 
+/**
+ * 会话列表的三层渲染：工作区（SidebarGroup 区块）→ 分组（SidebarSessionGroup）→ 对话（SidebarSessionItem）
+ */
 interface Props {
-  sections: ScopeSection[]
+  /** 每个工作区一个区块 */
+  sections: WorkspaceSection[]
   isLoading: boolean
   error: string | null
-  onAddConversation: (workspaceId: string | null) => Promise<void>
-  onAddWorkspace: () => Promise<void>
+  onAddConversation: (groupId: string | null) => Promise<void>
+  onAddGroup: () => Promise<void>
   onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
 
@@ -25,7 +29,7 @@ export default function SidebarSession({
   isLoading,
   error,
   onAddConversation,
-  onAddWorkspace,
+  onAddGroup,
   onToggleOpen
 }: Props): React.JSX.Element {
   return (
@@ -50,15 +54,15 @@ export default function SidebarSession({
           </div>
         </div>
       )}
-      {/* 会话列表 */}
+      {/* 会话列表：第一层工作区 */}
       {sections.map((section) => (
-        <SidebarGroup className="py-0" key={section.scope.id}>
-          <SidebarSessionHeader label={section.scope.label} onAddWorkspace={onAddWorkspace} />
+        <SidebarGroup className="py-0" key={section.workspace.id}>
+          <SidebarSessionHeader title={section.workspace.title} onAddGroup={onAddGroup} />
           <SidebarGroupContent>
             <SidebarMenu>
               {section.groups.length === 0 && (
                 <SidebarMenuItem>
-                  <span className="block px-2 py-1 text-xs text-muted-foreground">暂无工作区</span>
+                  <span className="block px-2 py-1 text-xs text-muted-foreground">暂无分组</span>
                 </SidebarMenuItem>
               )}
               {section.groups.map((group) => (

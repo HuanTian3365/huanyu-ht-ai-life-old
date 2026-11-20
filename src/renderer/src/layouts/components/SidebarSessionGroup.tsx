@@ -13,13 +13,14 @@ import {
   SidebarMenuSubItem
 } from '@renderer/components/ui/sidebar'
 import SidebarSessionItem from './SidebarSessionItem'
-import type { ConversationGroup } from '@renderer/hooks/useSessionList'
+import type { GroupNode } from '@renderer/hooks/useSessionList'
 
+/** 第二层分组的行：可折叠，展开后列出该分组下的对话（第三层） */
 interface Props {
-  /** 分组信息 */
-  group: ConversationGroup
+  /** 分组节点 */
+  group: GroupNode
   /** 新建对话 */
-  onAddConversation: (workspaceId: string | null) => Promise<void>
+  onAddConversation: (groupId: string | null) => Promise<void>
   /** 切换展开状态 */
   onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
@@ -52,8 +53,8 @@ export default function SidebarSessionGroup({
       {/* action 必须留在 Collapsible 外面，否则点 + 会同时触发折叠 */}
       {!group.isDefault && (
         <SidebarMenuAction
-          title="在此工作区新建对话"
-          onClick={() => void onAddConversation(group.workspaceId)}
+          title="在此分组新建对话"
+          onClick={() => void onAddConversation(group.groupId)}
         >
           <Plus />
         </SidebarMenuAction>

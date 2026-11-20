@@ -7,7 +7,7 @@ import SidebarSession from './SidebarSession'
 import { useSessionList } from '@renderer/hooks/useSessionList'
 
 export default function Sidebar(): React.JSX.Element {
-  const { sections, isLoading, error, addConversation, addWorkspace, toggleWorkspaceOpen } =
+  const { sections, isLoading, error, addConversation, addGroup, toggleGroupOpen } =
     useSessionList()
   return (
     <SidebarShell>
@@ -17,8 +17,8 @@ export default function Sidebar(): React.JSX.Element {
         isLoading={isLoading}
         error={error}
         onAddConversation={addConversation}
-        onAddWorkspace={addWorkspace}
-        onToggleOpen={toggleWorkspaceOpen}
+        onAddGroup={addGroup}
+        onToggleOpen={toggleGroupOpen}
       />
       <SidebarFooter />
       <SidebarRail />

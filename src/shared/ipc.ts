@@ -14,15 +14,15 @@ export const IPC = {
   },
   /** 会话 */
   session: {
-    /** 分区 */
-    scope: {
-      list: 'session:scope:list'
-    },
     /** 工作区 */
     workspace: {
-      list: 'session:workspace:list',
-      create: 'session:workspace:create',
-      expand: 'session:workspace:expand'
+      list: 'session:workspace:list'
+    },
+    /** 分组 */
+    group: {
+      list: 'session:group:list',
+      create: 'session:group:create',
+      expand: 'session:group:expand'
     },
     /** 对话 */
     conversation: {

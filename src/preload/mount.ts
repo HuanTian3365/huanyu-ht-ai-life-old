@@ -12,7 +12,7 @@ import sessionApi from './api/session'
 const api = {
   ping: () => ipcRenderer.send(IPC.ping),
   agent: agentApi,
-  // sessionApi 是 { scope, workspace, conversation }，展开后与原有扁平结构一致
+  // sessionApi 是 { workspace, group, conversation }，展开后与原有扁平结构一致
   ...sessionApi,
   dialog: dialogApi
 }

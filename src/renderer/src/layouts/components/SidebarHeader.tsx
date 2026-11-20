@@ -10,7 +10,7 @@ import iconUrl from '@renderer/assets/icon.png'
 
 interface Props {
   isLoading: boolean
-  onAddConversation: (workspaceId: string | null) => Promise<void>
+  onAddConversation: (groupId: string | null) => Promise<void>
 }
 
 export default function SidebarHeader({ isLoading, onAddConversation }: Props): React.JSX.Element {

@@ -2,7 +2,7 @@
 
 import { DatabaseSync } from 'node:sqlite'
 import { DDL, SCHEMA_VERSION } from './sql'
-import { DEFAULT_SCOPE } from './data'
+import { DEFAULT_WORKSPACE } from './data'
 
 /**
  * 读库里记录的 schema 版本。
@@ -33,8 +33,8 @@ function dropAllTables(db: DatabaseSync): void {
   db.exec(`
 DROP TABLE IF EXISTS hy_message;
 DROP TABLE IF EXISTS hy_conversation;
+DROP TABLE IF EXISTS hy_group;
 DROP TABLE IF EXISTS hy_workspace;
-DROP TABLE IF EXISTS hy_scope;
 DROP TABLE IF EXISTS hy_meta;
 `)
 }
@@ -72,26 +72,27 @@ export default function migrate(db: DatabaseSync): void {
     ).run(String(SCHEMA_VERSION))
   }
 
-  // 初始化归属表
   const now = Date.now()
-  const insertScope = db.prepare(
-    `INSERT INTO hy_scope(id, label, sort_index, created_at, updated_at)
+
+  // 初始化工作区
+  const insertWorkspace = db.prepare(
+    `INSERT INTO hy_workspace(id, title, sort_index, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(id) DO NOTHING`
   )
-  for (const [id, label, addFlag] of DEFAULT_SCOPE) {
-    insertScope.run(id, label, addFlag, now, now)
+  for (const [id, title, sortIndex] of DEFAULT_WORKSPACE) {
+    insertWorkspace.run(id, title, sortIndex, now, now)
   }
 
-  // 初始化工作区
-  const insertVirtual = db.prepare(`
-  INSERT INTO hy_workspace
-    (id, scope_id, title, path, default_flag, open_status, sort_index, created_at, updated_at)
+  // 初始化默认分组：每个工作区一条，收该工作区下未分组的对话
+  const insertDefaultGroup = db.prepare(`
+  INSERT INTO hy_group
+    (id, workspace_id, title, path, default_flag, open_status, sort_index, created_at, updated_at)
   VALUES (?, ?, '未分组', NULL, 1, 1, 0, ?, ?)
   ON CONFLICT (id) DO NOTHING
 `)
 
-  for (const [scopeId] of DEFAULT_SCOPE) {
-    insertVirtual.run(`${scopeId}:ungrouped`, scopeId, now, now)
+  for (const [workspaceId] of DEFAULT_WORKSPACE) {
+    insertDefaultGroup.run(`${workspaceId}:ungrouped`, workspaceId, now, now)
   }
 }
