@@ -34,10 +34,6 @@ export function useChat(conversationId: string | null): UseChatResult {
   const [isReplying, setIsReplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  setTimeout(() => {
-    console.log('messages', messages)
-  }, 1000)
-
   /** 当前对话,异步操作后判断用户是否切对话 */
   const currentIdRef = useRef(conversationId)
 
@@ -68,6 +64,7 @@ export function useChat(conversationId: string | null): UseChatResult {
           conversationApi.listMessages(conversationId),
           agentApi.snapshot(conversationId)
         ])
+        console.log('[对话列表]:', res)
         if (cancelled) return
         setMessages(snap === null ? res : applySnapshot(res, snap))
         // 后端还在跑 → 按钮显示「停止」而不是「发送」
@@ -194,10 +191,7 @@ function appendDelta(content: MessageView['content'], delta: string): MessageVie
  * 思考永远排在正文上面，和历史投影（mappingMessage 里 reasoning 是 unshift 到最前）一致，
  * 所以这里不往后追加，而是针对第一块合并。
  */
-function appendReasoning(
-  content: MessageView['content'],
-  delta: string
-): MessageView['content'] {
+function appendReasoning(content: MessageView['content'], delta: string): MessageView['content'] {
   const first = content[0]
   if (first !== undefined && first.type === 'reasoning') {
     return [{ type: 'reasoning', text: first.text + delta }, ...content.slice(1)]

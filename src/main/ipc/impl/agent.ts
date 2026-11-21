@@ -4,15 +4,29 @@ import type { AgentEvent } from '../../../shared/types/agents'
 import type { ContentBlock } from '../../../shared/types/messages'
 import { sendMessage } from '../../../core/export'
 
-/** 正在生成中的对话 → 它的 AbortController */
+/**
+ * 正在运行的对话
+ *
+ * key: 会话ID
+ *
+ * value: 停止信号
+ */
 const running = new Map<string, AbortController>()
 
-/** 正在生成中的一轮 → 已生成的内容。assistant-start 建、assistant-end 删 */
-interface LiveStream {
-  conversationId: string
-  blocks: ContentBlock[]
-}
-const live = new Map<string, LiveStream>()
+/**
+ * 正在生成中的一轮 → 已生成的内容
+ *
+ * assistant-start 建
+ *
+ * assistant-end 删
+ */
+const live = new Map<
+  string,
+  {
+    conversationId: string
+    blocks: ContentBlock[]
+  }
+>()
 
 /** 把一段 delta 追加到最后一个 text block 上 */
 function appendDeltaText(blocks: ContentBlock[], text: string): ContentBlock[] {
@@ -98,7 +112,7 @@ function broadcast(event: AgentEvent): void {
 }
 
 export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
-  // 发送对话：流结束后才返回，中间过程靠 agent:event 推送
+  /** 发送对话 */
   ipcMain.handle(IPC.agent.send, async (_event, conversationId: unknown, text: unknown) => {
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       throw new Error('agent.send: conversationId 必须是非空字符串')
@@ -106,7 +120,7 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     if (typeof text !== 'string' || text.trim() === '') {
       throw new Error('agent.send: text 必须是非空字符串')
     }
-    // 同一对话不允许并发：两条流交错落库会把消息顺序搅乱
+    // 同一对话不允许
     if (running.has(conversationId)) {
       throw new Error('该对话正在生成中，请先停止')
     }
@@ -116,19 +130,19 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     try {
       return await sendMessage(conversationId, text, broadcast, controller.signal)
     } finally {
-      // 成功、失败、中断都必须清理，否则这个对话永远发不出下一条
       running.delete(conversationId)
     }
   })
 
+  /** 中断对话 */
   ipcMain.handle(IPC.agent.abort, (_event, conversationId: unknown) => {
     if (typeof conversationId !== 'string') {
       throw new Error('agent.abort: conversationId 必须是字符串')
     }
-    // 没有正在跑的流就算了，不报错
     running.get(conversationId)?.abort()
   })
 
+  /** 快照 */
   ipcMain.handle(IPC.agent.snapshot, (_event, conversationId: unknown) => {
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       throw new Error('agent.snapshot: conversationId 必须是非空字符串')

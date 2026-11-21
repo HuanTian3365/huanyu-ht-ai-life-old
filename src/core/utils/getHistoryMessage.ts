@@ -2,6 +2,7 @@ import type { BaseMessage } from '@langchain/core/messages'
 import type { MessageView } from '@shared/types/messages'
 import { getChatGraph } from '@core/graph/chat'
 import { toChatMessages } from '@core/utils/mappingMessage'
+import { debugContent } from '@main/utils/debug'
 
 /**
  * 读一个会话的全部历史消息。
@@ -13,5 +14,6 @@ export async function getHistoryMessage(conversationId: string): Promise<Message
   const graph = getChatGraph()
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
   const messages = (snapshot.values?.messages ?? []) as BaseMessage[]
+  debugContent(messages)
   return toChatMessages(messages)
 }

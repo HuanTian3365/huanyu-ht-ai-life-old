@@ -8,15 +8,6 @@ import { getChatGraph, toRunnableConfig } from '@core/graph/chat'
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
 
-/**
- * 图里 model 一步、tools 一步交替，读一批文件很容易累积十几轮。
- * 这里设成极大值，等于**不限制步数**（要放开就放开，不设兜底）。
- *
- * 用大数而不是 `Infinity`：LangGraph 内部拿它做步数比较和计数运算，
- * 传 Infinity 属于未定义行为，极大值效果一样又不会踩到奇怪的边界。
- */
-const GRAPH_RECURSION_LIMIT = 1_000_000
-
 export async function sendMessage(
   conversationId: string,
   text: string,
@@ -55,7 +46,7 @@ export async function sendMessage(
     // 工具调用与结果只有 updates 里是完整的（流里的 tool_call_chunks 是分片 JSON）
     const stream = await graph.stream(
       { messages: [userMessage] },
-      { ...config, streamMode: ['messages', 'updates'], recursionLimit: GRAPH_RECURSION_LIMIT }
+      { ...config, streamMode: ['messages', 'updates'], recursionLimit: Infinity }
     )
 
     for await (const item of stream) {
