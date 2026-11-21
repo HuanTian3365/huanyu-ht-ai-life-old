@@ -14,6 +14,7 @@ export default function ChatIndex(): React.JSX.Element {
       </div>
       <div className="flex-1 h-full overflow-hidden">
         <MessageList
+          conversationId={conversationId ?? null}
           messages={chat.messages}
           isLoading={chat.isLoading}
           isSending={chat.isSending}
