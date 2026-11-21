@@ -1,3 +1,8 @@
+/**
+ * 侧边栏数据源的定义
+ * 这里只存放数据定义,跟数据库存储相对应
+ */
+
 /** 工作区：对话列表的第一层，侧栏上的一个区块。可命名、可排序，不绑磁盘目录 */
 export interface Workspace {
   /** 工作区标识，主键 */
@@ -48,14 +53,4 @@ export interface Conversation {
   createdAt: number
   /** 最后修改时间，Unix 毫秒 */
   updatedAt: number
-}
-
-/** 新建分组的输入：path 与 title 都传「原始值」，规范化与缺省由 main 侧决定 */
-export interface CreateGroupInput {
-  /** 所属工作区；不传则落缺省工作区 */
-  workspaceId?: string
-  /** 文件夹原始路径；null / 不传 = 不绑目录 */
-  path?: string | null
-  /** 显示名；绑了文件夹时留空取文件夹名，不绑文件夹时必填 */
-  title?: string | null
 }

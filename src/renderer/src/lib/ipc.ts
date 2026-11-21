@@ -8,7 +8,7 @@
  */
 
 import type { AgentEvent } from '@shared/types/agents'
-import { CreateGroupInput } from '@shared/types/conversationList'
+import { CreateGroupInput } from '@shared/types/conversationRealize'
 
 export const conversationApi = {
   listWorkspaces: () => window.api.workspace.list(),

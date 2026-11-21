@@ -1,9 +1,5 @@
-import type {
-  Conversation,
-  CreateGroupInput,
-  Group,
-  Workspace
-} from '@shared/types/conversationList'
+import type { Conversation, Group, Workspace } from '@shared/types/conversationDefinition'
+import type { CreateGroupInput } from '@shared/types/conversationRealize'
 
 /**
  * 存储层唯一对外契约。

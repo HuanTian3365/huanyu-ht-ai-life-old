@@ -1,12 +1,8 @@
 import { ipcRenderer } from 'electron'
-import { IPC } from '../../shared/ipc'
-import type {
-  Conversation,
-  CreateGroupInput,
-  Group,
-  Workspace
-} from '../../shared/types/conversationList'
-import type { MessageView } from '../../shared/types/messages'
+import { IPC } from '@shared/ipc'
+import type { Conversation, Group, Workspace } from '@shared/types/conversationDefinition'
+import type { MessageView } from '@shared/types/messages'
+import type { CreateGroupInput } from '@shared/types/conversationRealize'
 
 /**
  * 会话域的三个子域，对应列表三层：工作区 → 分组 → 对话。

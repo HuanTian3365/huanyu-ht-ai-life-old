@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { SidebarMenuSubButton } from '@renderer/components/ui/sidebar'
-import type { Conversation } from '@shared/types/conversationList'
+import type { Conversation } from '@shared/types/conversationDefinition'
 import { NavLink } from 'react-router'
 
 interface Props {
