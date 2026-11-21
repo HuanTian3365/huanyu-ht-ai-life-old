@@ -11,7 +11,7 @@ import { getCheckpointStore } from './saver'
  * 对话图：`START → model → END`。
  *
  * 现在只有一个节点，看着像为了用 LangGraph 而用 LangGraph。留它的理由在后面：
- * 工具（model → tools → model）、审批、压缩都会变成新的节点与条件边，
+ * 审批、压缩都会变成新的节点与条件边，
  * 而「回退到某一步重新生成」「从断点继续」依赖的就是这张图跑出来的 checkpoint。
  *
  * 节点里必须把 config 传给模型：token 级的流是靠 config 里的 callback 冒泡上来的，

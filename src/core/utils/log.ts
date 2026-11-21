@@ -1,7 +1,7 @@
 /**
  * 原始模型输出落盘，用来排查问题。
  *
- * 记的是 provider 给的原样字段（content / tool_calls / reasoning_content / usage），
+ * 记的是 provider 给的原样字段（content / reasoning_content / usage），
  * 不是我们转换后的 MessageView —— 出问题时能直接看出模型到底返回了什么。
  *
  * 状态收在闭包里：一轮对话开一个句柄（`createDebugLog`），过程中只调 `debugLogStep`
@@ -45,9 +45,6 @@ export function createDebugLog(conversationId: string): DebugLog {
       // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
       steps.push({
         content: assistant.content,
-        tool_calls: assistant.tool_calls ?? [],
-        // 解析失败的工具调用会落在这里，排查「模型说要调工具但没调」靠它
-        invalid_tool_calls: assistant.invalid_tool_calls ?? [],
         additional_kwargs: assistant.additional_kwargs ?? {},
         response_metadata: assistant.response_metadata ?? {},
         usage_metadata: assistant.usage_metadata ?? null

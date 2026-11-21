@@ -2,7 +2,6 @@ import type { ContentBlock, MessageRole } from '@shared/types/messages'
 import MessageBlockError from './MessageBlockError'
 import MessageBlockReasoning from './MessageBlockReasoning'
 import MessageBlockText from './MessageBlockText'
-import MessageBlockToolCall from './MessageBlockToolCall'
 import MessageBlockUnknown from './MessageBlockUnknown'
 import { Fragment } from 'react'
 
@@ -17,12 +16,8 @@ export default function MessageBlocks({ blocks, role }: Props): React.JSX.Elemen
         return <MessageBlockText text={block.text} role={role} />
       case 'reasoning':
         return <MessageBlockReasoning text={block.text} />
-      case 'tool-call':
-        return <MessageBlockToolCall name={block.name} arg={block.arguments} />
       case 'error':
-        return (
-          <MessageBlockError source={block.source} message={block.message} stack={block.stack} />
-        )
+        return <MessageBlockError source={block.source} message={block.message} />
       case 'unknown':
         return <MessageBlockUnknown rawType={block.rawType} raw={block.raw} />
       default:

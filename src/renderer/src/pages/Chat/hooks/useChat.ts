@@ -171,23 +171,13 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
       )
 
     case 'assistant-end': {
-      // 找到占位就整条替换成库里的真身（含真 id / seq / metadata）
+      // 找到占位就整条替换成库里的真身（含真 id / metadata）
       const at = messages.findIndex((m) => m.id === PENDING_ID)
       if (at !== -1) return messages.map((m, index) => (index === at ? event.message : m))
       // 找不到说明中途切走又切回来了，占位已经被 listMessages 覆盖掉。
       // 直接追加，保证最终能看到这条消息。
       return [...messages, event.message]
     }
-    case 'tool-start':
-      // 工具开始执行：暂不改列表，结果到达时由 tool-end 追加
-      // TODO(后期): 在对应 tool-call block 旁显示「执行中」
-      return messages
-
-    case 'tool-end':
-      // 与 user-message 同理去重：刷新后重新拉过库就不重复追加
-      return messages.some((m) => m.id === event.message.id)
-        ? messages
-        : [...messages, event.message]
     case 'title':
       // 标题由 useConversationList 负责，这里不处理
       return messages
@@ -212,12 +202,9 @@ function applySnapshot(messages: MessageView[], snapshot: ActiveStream): Message
 function pendingMessage(blocks: MessageView['content']): MessageView {
   return {
     id: PENDING_ID,
-    // 还没进 checkpoint 的序列，拿最大值垫底；assistant-end 换成真身后 seq 自动归位
-    seq: Number.MAX_SAFE_INTEGER,
     role: 'assistant',
     content: blocks,
     status: 'done',
-    toolCallId: null,
     metadata: null
   }
 }

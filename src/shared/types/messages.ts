@@ -1,5 +1,5 @@
 /** 角色 */
-export type MessageRole = 'user' | 'assistant' | 'tool' | 'system'
+export type MessageRole = 'user' | 'assistant' | 'system'
 
 /**
  * 消息状态。
@@ -8,59 +8,12 @@ export type MessageRole = 'user' | 'assistant' | 'tool' | 'system'
  */
 export type MessageStatus = 'done' | 'aborted' | 'error'
 
-/** 步骤阶段 */
-export type MessagePhase = 'commentary' | 'final_answer'
-
 /** 消息格式 */
 export type ContentBlock =
-  // ── 初版实现（5 种）──
   | { type: 'text'; text: string }
-  | { type: 'reasoning'; text: string; signature?: string; encrypted?: string }
-  | { type: 'tool-call'; id: string; name: string; arguments: string }
-  | { type: 'error'; message: string; source: 'tool' | 'model' | 'internal'; stack?: string }
+  | { type: 'reasoning'; text: string }
+  | { type: 'error'; message: string; source: 'model' | 'internal' }
   | { type: 'unknown'; rawType: string; raw: unknown }
-  // ── 留位，先只定义类型 ──
-  | {
-      type: 'diff'
-      path: string
-      operation: 'add' | 'update' | 'delete'
-      patch: string
-      additions: number
-      deletions: number
-    }
-  | {
-      type: 'approval'
-      id: string
-      action: unknown
-      risk: 'low' | 'medium' | 'high'
-      status: 'pending' | 'approved' | 'rejected'
-      scope?: 'once' | 'conversation' | 'always'
-    }
-  | { type: 'plan'; steps: { text: string; status: 'pending' | 'in_progress' | 'done' }[] }
-  | {
-      type: 'image'
-      mimeType: string
-      ref?: string
-      data?: string
-      detail?: 'auto' | 'low' | 'high'
-    }
-  | {
-      type: 'citation'
-      sources: {
-        kind: 'url' | 'file'
-        url?: string
-        path?: string
-        line?: number
-        title?: string
-      }[]
-    }
-  | {
-      type: 'question'
-      id: string
-      question: string
-      options?: { label: string; value: string }[]
-      answer?: string
-    }
 
 /** 消息用量 */
 export interface MessageUsage {
@@ -84,18 +37,6 @@ export interface MessageMetadata {
   provider?: string
   /** 用量 */
   usage?: MessageUsage
-  /** 轮次 */
-  turn?: number
-  /** 步骤 */
-  step?: number
-  /** 耗时，毫秒 */
-  durationMs?: number
-  /** 步骤阶段 */
-  phase?: MessagePhase
-  /** 仅 role === 'tool' 有意义：这次执行是否失败 */
-  isError?: boolean
-  /** 仅 role === 'tool' 有意义：失败的错误码，如 TOOL_TIMEOUT / TOOL_NOT_FOUND */
-  code?: string
 }
 
 /** 一条给界面看的历史消息 */
@@ -106,20 +47,12 @@ export interface MessageView {
    * 保证同一条消息每次投影出来的 id 都一样。
    */
   id: string
-  /**
-   * 会话内序号，从 1 起。
-   * **派生值**：按 checkpoint 里 messages 数组的顺序现算，不落库。
-   * 界面排序和摘要游标都靠它，所以投影时必须连续。
-   */
-  seq: number
   /** 角色 */
   role: MessageRole
   /** 内容块 */
   content: ContentBlock[]
   /** 状态：缺省 'done' */
   status: MessageStatus
-  /** 仅 role === 'tool'：对应 tool-call block 的 id */
-  toolCallId: string | null
-  /** 元数据（模型名、用量、阶段） */
+  /** 元数据（模型名、用量） */
   metadata: MessageMetadata | null
 }

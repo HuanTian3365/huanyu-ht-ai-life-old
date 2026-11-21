@@ -102,28 +102,6 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
       database
         .prepare('UPDATE hy_conversation SET title = ?, updated_at = ? WHERE id = ?')
         .run(title, Date.now(), id)
-    },
-
-    async getConversationSummary(conversationId) {
-      const row = database
-        .prepare('SELECT summary, summary_cursor, summary_tokens FROM hy_conversation WHERE id = ?')
-        .get(conversationId) as
-        | { summary: string | null; summary_cursor: number | null; summary_tokens: number | null }
-        | undefined
-      if (row === undefined) return { summary: null, cursor: null, tokens: null }
-      return {
-        summary: row.summary ?? null,
-        cursor: row.summary_cursor ?? null,
-        tokens: row.summary_tokens ?? null
-      }
-    },
-
-    async updateConversationSummary(id, input) {
-      database
-        .prepare(
-          'UPDATE hy_conversation SET summary = ?, summary_cursor = ?, summary_tokens = ?, updated_at = ? WHERE id = ?'
-        )
-        .run(input.summary, input.cursor, input.tokens, Date.now(), id)
     }
   }
 }

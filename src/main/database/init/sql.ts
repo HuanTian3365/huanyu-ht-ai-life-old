@@ -2,7 +2,7 @@
  * 当前DDL版本
  * 修改SQL语句时，请务必更新此版本号
  */
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 /** 建表语句 */
 export const DDL = `
 -- 元信息（schema 版本、以后的杂项开关）
@@ -50,10 +50,6 @@ CREATE TABLE IF NOT EXISTS hy_conversation
     sort_index     INTEGER NOT NULL,                                                -- 组内手动排序，升序=显示顺序；新对话取 MIN-1 插到最前，允许负数
     created_at     BIGINT  NOT NULL,                                                -- 创建时间，Unix 毫秒
     updated_at     BIGINT  NOT NULL,                                                -- 最后修改时间，Unix 毫秒；「最近更新」视图排序依据
-    summary        TEXT,                                                            -- 早期对话压缩成的「记忆」纯文本；V0.4 才写
-    summary_cursor INTEGER,                                                         -- 已压到哪条 message.seq；V0.4 才写
-    summary_tokens INTEGER,                                                         -- 摘要自身的 token 估算；V0.4 才写
-    current_plan   TEXT,                                                            -- 可选：当前计划投影 JSON；丢了能从消息重建
     FOREIGN KEY (group_id) REFERENCES hy_group (id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS ix_conversation_manual ON hy_conversation (group_id, sort_index); -- 手动排序视图

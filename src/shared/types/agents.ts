@@ -26,18 +26,6 @@ export type AgentEvent =
       conversationId: string
       title: string
     }
-  | /** 开始执行一个工具调用 */ {
-      type: 'tool-start'
-      conversationId: string
-      toolCallId: string
-      name: string
-    }
-  | /** 一个工具调用结束，message 是落库后的 tool 消息 */ {
-      type: 'tool-end'
-      conversationId: string
-      toolCallId: string
-      message: MessageView
-    }
 
 /** 正在生成中的一轮的快照（进程内，应用重启即失效） */
 export interface ActiveStream {
