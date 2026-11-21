@@ -10,6 +10,7 @@ import SidebarConversationGroup from './SidebarConversationGroup'
 import SidebarWorkspaceHeader from './SidebarWorkspaceHeader'
 import { CircleX, Loader } from 'lucide-react'
 import type { WorkspaceSection } from '@renderer/hooks/useConversationList'
+import { Workspace } from '@shared/types/conversationList'
 
 /**
  * 会话列表的三层渲染：工作区（SidebarGroup 区块）→ 分组（SidebarConversationGroup）→ 对话（SidebarConversationItem）
@@ -20,7 +21,7 @@ interface Props {
   isLoading: boolean
   error: string | null
   onAddConversation: (groupId: string | null) => Promise<void>
-  onAddGroup: () => Promise<void>
+  onAddGroup: (workspace: Workspace) => void
   onToggleOpen: (id: string, open: boolean) => Promise<void>
 }
 
@@ -57,7 +58,10 @@ export default function SidebarConversationList({
       {/* 会话列表：第一层工作区 */}
       {sections.map((section) => (
         <SidebarGroup className="py-0" key={section.workspace.id}>
-          <SidebarWorkspaceHeader title={section.workspace.title} onAddGroup={onAddGroup} />
+          <SidebarWorkspaceHeader
+            title={section.workspace.title}
+            onAddGroup={() => onAddGroup(section.workspace)}
+          />
           <SidebarGroupContent>
             <SidebarMenu>
               {section.groups.length === 0 && (

@@ -8,11 +8,12 @@
  */
 
 import type { AgentEvent } from '@shared/types/agents'
+import { CreateGroupInput } from '@shared/types/conversationList'
 
 export const conversationApi = {
   listWorkspaces: () => window.api.workspace.list(),
   listGroups: () => window.api.group.list(),
-  createGroup: (path: string) => window.api.group.create(path),
+  createGroup: (input: CreateGroupInput) => window.api.group.create(input),
   setGroupExpand: (id: string, open: boolean) => window.api.group.expand(id, open),
   listConversations: () => window.api.conversation.list(),
   createConversation: (groupId: string | null) => window.api.conversation.create(groupId),

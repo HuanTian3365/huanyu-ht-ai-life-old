@@ -7,13 +7,26 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
 
   ipcMain.handle(IPC.group.list, () => getRepository().listGroups())
 
-  ipcMain.handle(IPC.group.create, (_event, path: unknown) => {
-    if (typeof path !== 'string' || path.trim() === '') {
-      throw new Error('group.create: path 必须是非空字符串')
+  ipcMain.handle(IPC.group.create, (_event, input: unknown) => {
+    if (typeof input !== 'object' || input === null) {
+      throw new Error('group.create: 参数必须是对象')
     }
-    return getRepository().createGroup(path)
+    const { workspaceId, path, title } = input as Record<string, unknown>
+    if (workspaceId !== undefined && typeof workspaceId !== 'string') {
+      throw new Error('group.create: workspaceId 必须是字符串')
+    }
+    if (path !== undefined && path !== null && typeof path !== 'string') {
+      throw new Error('group.create: path 必须是字符串或 null')
+    }
+    if (title !== undefined && title !== null && typeof title !== 'string') {
+      throw new Error('group.create: title 必须是字符串或 null')
+    }
+    return getRepository().createGroup({
+      workspaceId: workspaceId as string | undefined,
+      path: (path as string | null | undefined) ?? null,
+      title: (title as string | null | undefined) ?? null
+    })
   })
-
   ipcMain.handle(IPC.group.expand, (_event, id: string, open: boolean) =>
     getRepository().setGroupOpen(id, open)
   )

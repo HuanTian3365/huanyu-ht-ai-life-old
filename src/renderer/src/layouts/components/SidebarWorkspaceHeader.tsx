@@ -6,7 +6,7 @@ import { FolderPlus } from 'lucide-react'
 interface Props {
   /** 工作区显示名 */
   title: string
-  onAddGroup: () => Promise<void>
+  onAddGroup: () => void
 }
 export default function SidebarWorkspaceHeader({ title, onAddGroup }: Props): React.JSX.Element {
   return (

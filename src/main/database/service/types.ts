@@ -1,4 +1,9 @@
-import type { Conversation, Group, Workspace } from '@shared/types/conversationList'
+import type {
+  Conversation,
+  CreateGroupInput,
+  Group,
+  Workspace
+} from '@shared/types/conversationList'
 
 /**
  * 存储层唯一对外契约。
@@ -9,8 +14,6 @@ export interface DatabaseRepository {
   listWorkspaces(): Promise<Workspace[]>
   /** 列出所有分组（第二层） */
   listGroups(): Promise<Group[]>
-  /** 登记目录为分组。目录必须存在；同目录重复登记原样返回已有记录 */
-  createGroup(path: string): Promise<Group>
   /** 设置分组展开状态 */
   setGroupOpen(id: string, open: boolean): Promise<void>
   /** 全部对话（第三层），按组内手动顺序返回 */
@@ -21,4 +24,13 @@ export interface DatabaseRepository {
   updateConversationTitle(id: string, title: string): Promise<void>
   /** 获取对话信息 */
   getConversation(id: string): Promise<Conversation | null>
+
+  /** ====================  新的实现  ==================== */
+  /**
+   * 新建分组。规则：
+   * 1. 带 path：必须存在且是目录，落库前 realpath 规范化；同目录已登记则返回已有记录
+   * 2. 不带 path：title 必填（trim 后非空）
+   * 3. title 留空且带 path：取目录名
+   */
+  createGroup(input: CreateGroupInput): Promise<Group>
 }

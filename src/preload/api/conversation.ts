@@ -1,6 +1,11 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
-import type { Conversation, Group, Workspace } from '../../shared/types/conversationList'
+import type {
+  Conversation,
+  CreateGroupInput,
+  Group,
+  Workspace
+} from '../../shared/types/conversationList'
 import type { MessageView } from '../../shared/types/messages'
 
 /**
@@ -14,7 +19,8 @@ const conversationApi = {
   },
   group: {
     list: (): Promise<Group[]> => ipcRenderer.invoke(IPC.group.list),
-    create: (path: string): Promise<Group> => ipcRenderer.invoke(IPC.group.create, path),
+    create: (input: CreateGroupInput): Promise<Group> =>
+      ipcRenderer.invoke(IPC.group.create, input),
     expand: (id: string, open: boolean): Promise<void> =>
       ipcRenderer.invoke(IPC.group.expand, id, open)
   },

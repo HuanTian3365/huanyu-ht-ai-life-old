@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Conversation, Group, Workspace } from '@shared/types/conversationList'
-import { agentApi, dialogApi, conversationApi } from '@renderer/lib/ipc'
+import type {
+  Conversation,
+  CreateGroupInput,
+  Group,
+  Workspace
+} from '@shared/types/conversationList'
+import { agentApi, conversationApi } from '@renderer/lib/ipc'
 import { useNavigate } from 'react-router'
 
 /**
@@ -16,8 +21,8 @@ export interface UseWorkspaceListResult {
   isLoading: boolean
   /** 错误信息 */
   error: string | null
-  /** 新增分组（挑一个目录登记） */
-  addGroup: () => Promise<void>
+  /** 新建分组；成功返回 true（弹窗据此关闭），失败写进 error 并返回 false */
+  createGroup: (input: CreateGroupInput) => Promise<boolean>
   /** 分组展开|收起 */
   toggleGroupOpen: (id: string, open: boolean) => Promise<void>
   /** 新建一个对话 */
@@ -109,12 +114,20 @@ export function useConversationList(): UseWorkspaceListResult {
   }, [])
 
   /** 新增分组 */
-  const addGroup = useCallback(async (): Promise<void> => {
-    const path = await dialogApi.pickDirectory()
-    if (path === null) return // 用户取消
-    await conversationApi.createGroup(path)
-    await refresh()
-  }, [refresh])
+  const createGroup = useCallback(
+    async (input: CreateGroupInput): Promise<boolean> => {
+      try {
+        await conversationApi.createGroup(input)
+        await refresh()
+        setError(null)
+        return true
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+        return false
+      }
+    },
+    [refresh]
+  )
 
   /** 新建对话 */
   const addConversation = useCallback(
@@ -155,7 +168,7 @@ export function useConversationList(): UseWorkspaceListResult {
     sections,
     isLoading,
     error,
-    addGroup,
+    createGroup,
     addConversation,
     toggleGroupOpen
   }

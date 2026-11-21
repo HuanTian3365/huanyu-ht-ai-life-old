@@ -19,7 +19,7 @@ export interface Group {
   workspaceId: string
   /** 显示名，默认取目录最后一段，可改；默认分组由 seed 显式写「未分组」 */
   title: string
-  /** 目录绝对路径，已经过 fs.realpath 规范化；null 表示默认分组（虚拟分组） */
+  /** 目录绝对路径，已经过 fs.realpath 规范化；null 表示虚拟分组 */
   path: string | null
   /** 是否为默认分组（收未分组对话）：每个工作区至多一条，不可删、不可改名 */
   defaultFlag: boolean
@@ -48,4 +48,14 @@ export interface Conversation {
   createdAt: number
   /** 最后修改时间，Unix 毫秒 */
   updatedAt: number
+}
+
+/** 新建分组的输入：path 与 title 都传「原始值」，规范化与缺省由 main 侧决定 */
+export interface CreateGroupInput {
+  /** 所属工作区；不传则落缺省工作区 */
+  workspaceId?: string
+  /** 文件夹原始路径；null / 不传 = 不绑目录 */
+  path?: string | null
+  /** 显示名；绑了文件夹时留空取文件夹名，不绑文件夹时必填 */
+  title?: string | null
 }

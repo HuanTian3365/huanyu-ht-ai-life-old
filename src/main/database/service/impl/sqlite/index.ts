@@ -29,16 +29,36 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
       return rows.map((r) => toGroup(r as Row))
     },
 
-    async createGroup(inputPath) {
-      const real = await realpath(inputPath)
-      if (!(await stat(real)).isDirectory()) throw new Error(`不是目录：${real}`)
+    async createGroup(input) {
+      const workspaceId = input.workspaceId ?? DEFAULT_WORKSPACE_ID
+      const titleInput = (input.title ?? '').trim()
 
-      const existing = database.prepare('SELECT * FROM hy_group WHERE path = ?').get(real) as
-        Row | undefined
-      if (existing !== undefined) return toGroup(existing)
+      // 1) 工作区必须存在（不再默默落到缺省工作区）
+      const workspace = database
+        .prepare('SELECT id FROM hy_workspace WHERE id = ?')
+        .get(workspaceId)
+      if (workspace === undefined) throw new Error(`工作区不存在：${workspaceId}`)
 
-      const workspaceId = DEFAULT_WORKSPACE_ID
-      // 只统计普通分组，默认分组的 sort_index 不参与
+      // 2) 带路径就校验目录并规范化；不带路径 real 保持 null
+      const rawPath = input.path ?? null
+      let real: string | null = null
+      if (rawPath !== null && rawPath.trim() !== '') {
+        try {
+          real = await realpath(rawPath)
+        } catch {
+          throw new Error(`文件夹不存在或无法访问：${rawPath}`)
+        }
+        if (!(await stat(real)).isDirectory()) throw new Error(`不是目录：${real}`)
+
+        const existing = database.prepare('SELECT * FROM hy_group WHERE path = ?').get(real) as
+          Row | undefined
+        if (existing !== undefined) return toGroup(existing)
+      }
+
+      // 3) 标题：带路径可留空取目录名；不带路径必填
+      const title = real === null ? titleInput : titleInput || basename(real) || real
+      if (title === '') throw new Error('不选择文件夹时，分组名称必填')
+
       const { n: sortIndex } = database
         .prepare(
           'SELECT COALESCE(MAX(sort_index), -1) + 1 AS n FROM hy_group WHERE workspace_id = ? AND default_flag = 0'
@@ -47,7 +67,6 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
 
       const now = Date.now()
       const id = randomUUID()
-      const title = basename(real) || real
 
       database
         .prepare(
@@ -56,7 +75,6 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
         )
         .run(id, workspaceId, title, real, sortIndex, now, now)
 
-      // 回查一次交给 toGroup，以后加字段不会再漏
       return toGroup(database.prepare('SELECT * FROM hy_group WHERE id = ?').get(id) as Row)
     },
 
