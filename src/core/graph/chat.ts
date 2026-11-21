@@ -9,7 +9,7 @@ import { ChatState } from './state'
 import { getCheckpointStore } from './saver'
 
 /** 一条等着插进当前轮的用户输入（界面上的「插入」） */
-export interface SteerInput {
+export interface InsertInput {
   /** 消息 id：main 生成，界面那张气泡和落库后的那条用同一个 */
   id: string
   text: string
@@ -21,21 +21,21 @@ export interface SteerInput {
  * 不塞进 `config.configurable`：那一层会跟着 checkpoint 一起写库，函数不是能序列化的东西。
  * main 每轮开始注册、结束注销，节点按 thread_id 反查。
  */
-const steeringSources = new Map<string, () => SteerInput[]>()
+const insertSources = new Map<string, () => InsertInput[]>()
 
 /** 注册一轮的插入消息来源，返回注销函数 */
-export function setSteeringSource(threadId: string, take: () => SteerInput[]): () => void {
-  steeringSources.set(threadId, take)
+export function setInsertSource(threadId: string, take: () => InsertInput[]): () => void {
+  insertSources.set(threadId, take)
   return (): void => {
-    if (steeringSources.get(threadId) === take) steeringSources.delete(threadId)
+    if (insertSources.get(threadId) === take) insertSources.delete(threadId)
   }
 }
 
 /** 节点里把这一刻待插入的消息取走（取走即从队里删掉） */
-function takeSteering(config: LangGraphRunnableConfig): SteerInput[] {
+function takeInserts(config: LangGraphRunnableConfig): InsertInput[] {
   const threadId = config.configurable?.thread_id
   if (typeof threadId !== 'string') return []
-  return steeringSources.get(threadId)?.() ?? []
+  return insertSources.get(threadId)?.() ?? []
 }
 
 /**
@@ -54,17 +54,24 @@ async function callModel(
 ): Promise<{ messages: BaseMessage[] }> {
   const model = await getModelWithTools()
   // 每一步开头先看有没有「插入」的消息：它们要成为这一步的输入。
-  // 已经生成到一半的那段文字不会被改写，插入只能等这个边界——和 DSH 的 step 边界是同一种语义
-  const steering = takeSteering(config).map(
-    (item) => new HumanMessage({ content: item.text, id: item.id })
+  // 已经生成到一半的那段文字不会被改写，插入只能等这个边界——和 DSH 的 step 边界是同一种语义。
+  // 只有在这里（真的被本轮领取）才写 `insertFlag`：它跟消息一起落进 checkpoint，
+  // 重开对话时投影还认得出「这是插入的」
+  const inserts = takeInserts(config).map(
+    (item) =>
+      new HumanMessage({
+        content: item.text,
+        id: item.id,
+        additional_kwargs: { insertFlag: true }
+      })
   )
-  const messages = steering.length === 0 ? state.messages : [...state.messages, ...steering]
+  const messages = inserts.length === 0 ? state.messages : [...state.messages, ...inserts]
   // 不覆盖 response.id：LangGraph 的 messages 流靠 message.id 判断「这条是不是已经推过」，
   // 换掉它会让末尾那条完整消息失去去重依据，被当成新消息再推一遍
   const response = await model.invoke(messages, config)
   // 插入的消息跟着响应一起返回，reducer 会把它们按顺序追加进 messages：
   // 这样它们是真的落在 checkpoint 里，重开对话照样看得到
-  return { messages: [...steering, response] }
+  return { messages: [...inserts, response] }
 }
 
 // 返回类型由 StateGraph 的泛型递归推导（节点名会进类型参数），手写一遍不现实

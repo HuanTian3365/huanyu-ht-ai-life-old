@@ -49,7 +49,7 @@ export type AgentEvent =
       title: string
     }
   | /** 用户把排队项「插入」当前轮：界面立即显示，模型在下一个 step 边界才收到 */ {
-      type: 'user-steering'
+      type: 'user-insert'
       conversationId: string
       message: MessageView
     }
@@ -62,8 +62,8 @@ export type AgentEvent =
 /**
  * 排队项。
  *
- * 生成期间用户又发的一条先躺在这里，等本轮结束才发；点「插入」就转成 steering，
- * 交给正在跑的这一轮，在它的下一个 step 边界被模型读到。
+ * 生成期间用户又发的一条先躺在这里，等本轮结束才发；点「插入」就改投给正在跑的这一轮，
+ * 在它的下一个 step 边界被模型读到。
  */
 export interface QueueItem {
   id: string

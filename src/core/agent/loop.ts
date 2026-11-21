@@ -4,8 +4,8 @@ import type { BaseMessage, ToolMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
 import { parseContent, parseReasoning } from '@core/utils/parseStream'
 import { toChatMessage, toMergedAssistantView } from '@core/utils/mappingMessage'
-import { getChatGraph, setSteeringSource, toRunnableConfig } from '@core/graph/chat'
-import type { SteerInput } from '@core/graph/chat'
+import { getChatGraph, setInsertSource, toRunnableConfig } from '@core/graph/chat'
+import type { InsertInput } from '@core/graph/chat'
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
 
@@ -15,9 +15,9 @@ export async function sendMessage(
   emit: (event: AgentEvent) => void,
   signal?: AbortSignal,
   /** 这一步边界上要插入的消息来源；main 传过来，core 不去碰队列本身 */
-  takeSteering?: () => SteerInput[],
-  /** 这条用户输入的来路：id 要和界面上那条一致；steering 表示它是中途「插入」的 */
-  userInput?: { id?: string; steering?: boolean }
+  takeInserts?: () => InsertInput[],
+  /** 这条用户消息的 id；main 生成，界面上那条和落库后那条用同一个 */
+  userMessageId?: string
 ): Promise<void> {
   /** ====================  新的  ==================== */
   // 模型
@@ -36,22 +36,18 @@ export async function sendMessage(
    * 本轮已经交给图的插入消息。
    * 界面要把同一轮切成几段显示，得知道最后一段从哪开始；中断时也靠它补落库。
    */
-  const steered: SteerInput[] = []
+  const inserted: InsertInput[] = []
   // 注册这一轮的插入消息来源（节点按 thread_id 反查），本轮结束注销
-  const releaseSteering =
-    takeSteering === undefined
+  const releaseInserts =
+    takeInserts === undefined
       ? undefined
-      : setSteeringSource(conversationId, () => {
-          const items = takeSteering()
-          steered.push(...items)
+      : setInsertSource(conversationId, () => {
+          const items = takeInserts()
+          inserted.push(...items)
           return items
         })
-  // 用户输入。steering 标记跟着消息一起落库，重开对话仍认得出它是中途插入的
-  const userMessage = new HumanMessage({
-    content: text,
-    id: userInput?.id ?? randomUUID(),
-    additional_kwargs: userInput?.steering === true ? { steering: true } : {}
-  })
+  // 用户输入。这里是「发起」，不带插入标记；插入标记只在真正插进本轮的那条上写
+  const userMessage = new HumanMessage({ content: text, id: userMessageId ?? randomUUID() })
   // 输出内容
   let reply = ''
   // 思考内容
@@ -165,16 +161,16 @@ export async function sendMessage(
     throw err
   } finally {
     // 这一轮跑完了，注销插入消息来源，别让后面的轮次拿到旧闭包
-    releaseSteering?.()
+    releaseInserts?.()
     // 整轮结束后把原始输出写入log文件
     await debugLog.debugLogFlush()
   }
 
   /** 「最后一段」在 produced 里的起点：最后一次插入之后；没插入过就是本轮开头 */
   function segmentStart(produced: BaseMessage[]): number {
-    const lastSteer = steered[steered.length - 1]
-    if (lastSteer === undefined) return history.length
-    const at = produced.findIndex((message) => message.id === lastSteer.id)
+    const lastInsert = inserted[inserted.length - 1]
+    if (lastInsert === undefined) return history.length
+    const at = produced.findIndex((message) => message.id === lastInsert.id)
     return at === -1 ? history.length : at + 1
   }
 
@@ -225,9 +221,14 @@ export async function sendMessage(
       additional_kwargs: { status: 'aborted', reasoning_content: reasoning }
     })
     // 已经点过「插入」、界面也显示出来了、图却还没跑到那一步的消息：一并补进 checkpoint，
-    // 否则刷新一下它们就从对话里消失了
-    const stragglers = (takeSteering?.() ?? []).map(
-      (item) => new HumanMessage({ content: item.text, id: item.id })
+    // 否则刷新一下它们就从对话里消失了。它们仍是插入，所以照样带 insertFlag
+    const stragglers = (takeInserts?.() ?? []).map(
+      (item) =>
+        new HumanMessage({
+          content: item.text,
+          id: item.id,
+          additional_kwargs: { insertFlag: true }
+        })
     )
     try {
       // 注意只传 configurable：config.signal 此刻已经是 aborted 的状态，

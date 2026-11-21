@@ -139,9 +139,9 @@ function toStatus(message: BaseMessage): MessageStatus {
   return status === 'aborted' || status === 'error' ? status : 'done'
 }
 
-/** 这条用户消息是不是生成期间「插入」进去的（标记同样落在 additional_kwargs 里） */
-function isSteering(message: BaseMessage): boolean {
-  return message.additional_kwargs?.steering === true
+/** 这条用户消息是不是生成期间「插入」进去的（标记落在 additional_kwargs.insertFlag 里） */
+function isInsert(message: BaseMessage): boolean {
+  return message.additional_kwargs?.insertFlag === true
 }
 
 /**
@@ -157,7 +157,7 @@ export function toChatMessage(message: BaseMessage): MessageView {
     status: toStatus(message),
     metadata: toMetadata(message)
   }
-  if (isSteering(message)) view.steering = true
+  if (isInsert(message)) view.insertFlag = true
   return view
 }
 

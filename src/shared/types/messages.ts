@@ -72,8 +72,8 @@ export interface MessageView {
   /**
    * 这条用户消息是生成期间「插入」进去的，而不是正常发的一条。
    *
-   * 存在 LangChain 消息的 `additional_kwargs.steering` 里，跟消息一起被 checkpoint 快照，
+   * 存在 LangChain 消息的 `additional_kwargs.insertFlag` 里，跟消息一起被 checkpoint 快照，
    * 所以重开对话也认得出它。缺省表示普通用户消息。
    */
-  steering?: boolean
+  insertFlag?: boolean
 }

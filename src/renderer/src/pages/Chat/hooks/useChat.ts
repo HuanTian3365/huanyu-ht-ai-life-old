@@ -255,12 +255,13 @@ function appendReasoning(content: MessageView['content'], delta: string): Messag
  */
 function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageView[] {
   switch (event.type) {
-    case 'user-message':
-      // 去重：切对话时 listMessages 可能已经拉到了这条，事件晚到就会重复 append。
-      // 先把同 id 的占位/旧条目剔掉，再追加——「插入」的消息会先以 user-steering 露过一次
-      return messages.some((m) => m.id === event.message.id)
-        ? messages
-        : [...messages, event.message]
+    case 'user-message': {
+      // 同 id 已经在列表里：要么切对话时 listMessages 已经拉到了，要么它先以「插入」露过一次。
+      // 两种情况都用事件里的真身覆盖——否则会重复一条，或者留着已经过期的插入标记
+      const at = messages.findIndex((m) => m.id === event.message.id)
+      if (at === -1) return [...messages, event.message]
+      return messages.map((m, index) => (index === at ? event.message : m))
+    }
 
     case 'assistant-start': {
       // 上一张占位还空着（点过「插入」、新的一段还没开始吐字）就接着用它，
@@ -345,7 +346,7 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
       )
     }
 
-    case 'user-steering': {
+    case 'user-insert': {
       // 「插入」的消息：界面上立刻出现，它前面那一段回复就此收尾，
       // 后面来的增量要落到一张新的占位气泡上——不然新内容会顶在插入行上方
       const existed = messages.some((m) => m.id === event.message.id)
