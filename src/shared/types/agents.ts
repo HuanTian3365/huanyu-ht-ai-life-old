@@ -21,6 +21,23 @@ export type AgentEvent =
       conversationId: string
       message: MessageView
     }
+  | /** Agent开始调用工具 */ {
+      type: 'tool-start'
+      conversationId: string
+      /** 工具调用 id，与 tool-end 配对 */
+      id: string
+      name: string
+      args: unknown
+    }
+  | /** 工具跑完 */ {
+      type: 'tool-end'
+      conversationId: string
+      id: string
+      name: string
+      /** 工具返回的文本（出错时是错误说明） */
+      result: string
+      status: 'done' | 'error'
+    }
   | /** 标题事件 */ {
       type: 'title'
       conversationId: string

@@ -42,6 +42,35 @@ function broadcast(event: AgentEvent): void {
       if (current !== undefined) current.blocks = appendDeltaText(current.blocks, event.text)
       break
     }
+    case 'tool-start': {
+      // 工具调用也记进快照：切回对话时占位气泡要能重建出同样的一块
+      const current = live.get(event.conversationId)
+      if (current !== undefined) {
+        current.blocks = [
+          ...current.blocks,
+          {
+            type: 'tool',
+            id: event.id,
+            name: event.name,
+            args: event.args,
+            result: null,
+            status: 'running'
+          }
+        ]
+      }
+      break
+    }
+    case 'tool-end': {
+      const current = live.get(event.conversationId)
+      if (current !== undefined) {
+        current.blocks = current.blocks.map((block) =>
+          block.type === 'tool' && block.id === event.id
+            ? { ...block, result: event.result, status: event.status }
+            : block
+        )
+      }
+      break
+    }
     case 'assistant-end':
       live.delete(event.conversationId)
       break

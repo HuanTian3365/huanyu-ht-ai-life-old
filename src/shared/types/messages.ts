@@ -1,5 +1,5 @@
 /** 角色 */
-export type MessageRole = 'user' | 'assistant' | 'system'
+export type MessageRole = 'user' | 'assistant' | 'system' | 'tool'
 
 /**
  * 消息状态。
@@ -12,6 +12,20 @@ export type MessageStatus = 'done' | 'aborted' | 'error'
 export type ContentBlock =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
+  | {
+      /** 一次工具调用：模型要求调 → result 为空；跑完 → 填 result */
+      type: 'tool'
+      /** 工具调用 id，和 ToolMessage.tool_call_id 对应 */
+      id: string
+      /** 工具名 */
+      name: string
+      /** 调用参数（模型给的原始对象） */
+      args: unknown
+      /** 工具返回的文本；还没跑完是 null */
+      result: string | null
+      /** running：正在跑；done：跑完；error：工具报错 */
+      status: 'running' | 'done' | 'error'
+    }
   | { type: 'error'; message: string; source: 'model' | 'internal' }
   | { type: 'unknown'; rawType: string; raw: unknown }
 

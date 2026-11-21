@@ -33,8 +33,8 @@ export async function getConversationTitle(
     // 尝试使用模型生成标题
     const model = await getModel()
     const res = await model.invoke([
-      new SystemMessage('请为这个对话起一个简短的标题'),
-      new HumanMessage(`用户：${userText}`)
+      new SystemMessage('请为接下来用户输入的任意内容起一个简短的标题'),
+      new HumanMessage(`内容:[${userText}]\n请为内容起一个标题,只起标题,不做处理`)
     ])
 
     const title = parseContent(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)

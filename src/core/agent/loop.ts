@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
-import type { BaseMessage } from '@langchain/core/messages'
+import type { BaseMessage, ToolMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
 import { parseContent, parseReasoning } from '@core/utils/parseStream'
-import { toChatMessage } from '@core/utils/mappingMessage'
+import { toChatMessage, toMergedAssistantView } from '@core/utils/mappingMessage'
 import { getChatGraph, toRunnableConfig } from '@core/graph/chat'
 
 import { createDebugLog } from '@core/utils/log'
@@ -34,6 +34,8 @@ export async function sendMessage(
   let reply = ''
   // 思考内容
   let reasoning = ''
+  // 已经推过 tool-start 的调用 id：updates 里同一轮可能重复出现，只推一次
+  const announcedTools = new Set<string>()
 
   // 界面回推自己的消息
   emit({ type: 'user-message', conversationId, message: toChatMessage(userMessage) })
@@ -41,14 +43,29 @@ export async function sendMessage(
   emit({ type: 'assistant-start', conversationId })
 
   try {
+    // 两种流一起开：messages 给逐字的正文增量；updates 给每个节点的完整产出——
+    // 工具调用与结果只有 updates 里是完整的（流里的 tool_call_chunks 是分片 JSON）
     const stream = await graph.stream(
       { messages: [userMessage] },
-      { ...config, streamMode: 'messages' }
+      { ...config, streamMode: ['messages', 'updates'] }
     )
 
-    for await (const payload of stream) {
-      const [messageChunk] = payload
+    for await (const item of stream) {
+      // 数组 streamMode 下，每一项是 [模式名, 负载]
+      const [mode, payload] = item as unknown as [string, unknown]
+
+      if (mode === 'updates') {
+        emitToolEvents(payload)
+        continue
+      }
+      if (mode !== 'messages') continue
+
+      const [messageChunk] = payload as [BaseMessage | undefined, unknown]
       if (messageChunk === undefined) continue
+      // 工具结果也会从 messages 流里冒出来（role 是 tool）。它的内容已经由 tool-end
+      // 事件推给界面了，这里再当正文拼一遍，就会先显示一段未格式化的原文、
+      // 收尾时又被工具块替换掉——同一份内容出现两次
+      if (messageChunk.getType() === 'tool') continue
 
       // 获取思考内容和返回值
       const think = parseReasoning(messageChunk)
@@ -72,19 +89,25 @@ export async function sendMessage(
     // 从checkpoint取出输出内容,这里拿到的输出必定是最终的输出
     const after = await graph.getState({ configurable: config.configurable })
     const produced = (after.values?.messages ?? []) as BaseMessage[]
-    // 获取最终输出内容
-    const finalMessage =
-      produced[produced.length - 1] ??
-      new AIMessage({
-        content: reply,
-        id: randomUUID(),
-        additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
-      })
+    // 这一轮新增的消息：带工具调用时是好几条（AI 要工具 → tool 结果 → AI 正文），
+    // 界面上一次调用只该占一行，所以合并成一条气泡再推
+    const merged = toMergedAssistantView(produced.slice(history.length))
+    // 兜底：图没落 checkpoint 时用流里攒的正文自己拼一条
+    const fallback = new AIMessage({
+      content: reply,
+      id: randomUUID(),
+      additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
+    })
+    const lastMessage = produced[produced.length - 1] ?? fallback
     // 界面回推
-    emit({ type: 'assistant-end', conversationId, message: toChatMessage(finalMessage) })
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      message: merged ?? toChatMessage(lastMessage)
+    })
 
     // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
-    debugLog.debugLogStep(finalMessage)
+    debugLog.debugLogStep(lastMessage)
   } catch (err) {
     debugLog.debugLogError(err)
     if (isAborted()) {
@@ -110,6 +133,45 @@ export async function sendMessage(
   } finally {
     // 整轮结束后把原始输出写入log文件
     await debugLog.debugLogFlush()
+  }
+
+  /** 从 updates 流里挑出「模型要调工具」和「工具跑完了」，推给界面 */
+  function emitToolEvents(updates: unknown): void {
+    if (updates === null || typeof updates !== 'object') return
+
+    for (const nodeUpdate of Object.values(updates as Record<string, unknown>)) {
+      if (nodeUpdate === null || typeof nodeUpdate !== 'object') continue
+      const produced = (nodeUpdate as { messages?: BaseMessage[] }).messages
+      if (!Array.isArray(produced)) continue
+
+      for (const message of produced) {
+        // 模型这一轮要求调哪些工具
+        for (const call of (message as AIMessage).tool_calls ?? []) {
+          if (call.id === undefined || announcedTools.has(call.id)) continue
+          announcedTools.add(call.id)
+          emit({
+            type: 'tool-start',
+            conversationId,
+            id: call.id,
+            name: call.name,
+            args: call.args
+          })
+        }
+
+        // 工具跑完：ToolNode 把结果作为一条 tool 消息追加进 state
+        if (message.getType() === 'tool') {
+          const toolMessage = message as ToolMessage
+          emit({
+            type: 'tool-end',
+            conversationId,
+            id: toolMessage.tool_call_id,
+            name: toolMessage.name ?? 'tool',
+            result: parseContent(toolMessage.content),
+            status: toolMessage.status === 'error' ? 'error' : 'done'
+          })
+        }
+      }
+    }
   }
 
   // 中断事件处理

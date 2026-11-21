@@ -1,6 +1,6 @@
 import { conversationApi, agentApi } from '@renderer/lib/ipc'
 import { startTransition, useEffect, useRef, useState } from 'react'
-import type { MessageView } from '@shared/types/messages'
+import type { ContentBlock, MessageView } from '@shared/types/messages'
 import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 
 /** 占位气泡的临时 id：既当 React 的列表 key，也用来认出「这条还没落库」；落库后会被真身的 id 顶掉 */
@@ -33,6 +33,10 @@ export function useChat(conversationId: string | null): UseChatResult {
   const [isSending, setIsSending] = useState(false)
   const [isReplying, setIsReplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  setTimeout(() => {
+    console.log('messages', messages)
+  }, 1000)
 
   /** 当前对话,异步操作后判断用户是否切对话 */
   const currentIdRef = useRef(conversationId)
@@ -214,6 +218,43 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
       // 直接追加，保证最终能看到这条消息。
       return [...messages, event.message]
     }
+
+    case 'tool-start':
+      // 工具调用挂在正在生成的那条占位里：先出一块「执行中」，等 tool-end 补结果
+      return messages.map((m) =>
+        m.id === PENDING_ID
+          ? {
+              ...m,
+              content: [
+                ...m.content,
+                {
+                  type: 'tool',
+                  id: event.id,
+                  name: event.name,
+                  args: event.args,
+                  result: null,
+                  status: 'running'
+                } satisfies ContentBlock
+              ]
+            }
+          : m
+      )
+
+    case 'tool-end':
+      // 把结果填回对应的那一块；找不到（比如占位已被替换）就不动
+      return messages.map((m) =>
+        m.id === PENDING_ID
+          ? {
+              ...m,
+              content: m.content.map((block) =>
+                block.type === 'tool' && block.id === event.id
+                  ? { ...block, result: event.result, status: event.status }
+                  : block
+              )
+            }
+          : m
+      )
+
     case 'title':
       // 标题由 useConversationList 负责，这里不处理
       return messages

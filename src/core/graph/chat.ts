@@ -1,16 +1,18 @@
 import type { BaseMessage } from '@langchain/core/messages'
 import type { LangGraphRunnableConfig } from '@langchain/langgraph'
 import { END, START, StateGraph } from '@langchain/langgraph'
-import { getModel } from '@core/llm/model'
+import { ToolNode, toolsCondition } from '@langchain/langgraph/prebuilt'
+import { getModelWithTools } from '@core/llm/model'
+import { tools } from '../tools'
 import { ChatState } from './state'
 import { getCheckpointStore } from './saver'
 
 /**
- * 对话图：`START → model → END`。
+ * 对话图：`START → model → (要调工具？tools → model : END)`。
  *
- * 现在只有一个节点，看着像为了用 LangGraph 而用 LangGraph。留它的理由在后面：
- * 审批、压缩都会变成新的节点与条件边，
- * 而「回退到某一步重新生成」「从断点继续」依赖的就是这张图跑出来的 checkpoint。
+ * 模型那一轮如果返回了 tool_calls，就走 tools 节点真的把工具跑掉，
+ * 结果作为 ToolMessage 追加进 messages，再回到 model 让它接着说话。
+ * 工具消息一样落在 checkpoint 里，所以「回退到某一步重新生成」对它同样成立。
  *
  * 节点里必须把 config 传给模型：token 级的流是靠 config 里的 callback 冒泡上来的，
  * 不传的话 `streamMode: 'messages'` 收不到任何 delta。
@@ -19,7 +21,7 @@ async function callModel(
   state: typeof ChatState.State,
   config: LangGraphRunnableConfig
 ): Promise<{ messages: BaseMessage[] }> {
-  const model = await getModel()
+  const model = await getModelWithTools()
   // 不覆盖 response.id：LangGraph 的 messages 流靠 message.id 判断「这条是不是已经推过」，
   // 换掉它会让末尾那条完整消息失去去重依据，被当成新消息再推一遍
   const response = await model.invoke(state.messages, config)
@@ -31,8 +33,11 @@ async function callModel(
 function createChatGraph() {
   return new StateGraph(ChatState)
     .addNode('model', callModel)
+    .addNode('tools', new ToolNode(tools))
     .addEdge(START, 'model')
-    .addEdge('model', END)
+    // toolsCondition 看最后一条消息里有没有 tool_calls：有就去跑工具，没有就收尾
+    .addConditionalEdges('model', toolsCondition, ['tools', END])
+    .addEdge('tools', 'model')
     .compile({ checkpointer: getCheckpointStore() })
 }
 
@@ -64,4 +69,3 @@ export function toRunnableConfig(turn: TurnConfig): LangGraphRunnableConfig {
     signal: turn.signal
   }
 }
-

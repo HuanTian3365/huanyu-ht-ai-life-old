@@ -124,7 +124,7 @@ export default function MessageList({
                 key={m.id}
                 messageId={m.id}
                 className={clsx({
-                  'mt-5': true,
+                  'mt-2': true,
                   'mb-5': i === messages.length - 1 && !isReplying
                 })}
               >
