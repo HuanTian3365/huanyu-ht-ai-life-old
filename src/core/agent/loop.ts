@@ -4,7 +4,8 @@ import type { BaseMessage, ToolMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
 import { parseContent, parseReasoning } from '@core/utils/parseStream'
 import { toChatMessage, toMergedAssistantView } from '@core/utils/mappingMessage'
-import { getChatGraph, toRunnableConfig } from '@core/graph/chat'
+import { getChatGraph, setSteeringSource, toRunnableConfig } from '@core/graph/chat'
+import type { SteerInput } from '@core/graph/chat'
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
 
@@ -12,7 +13,11 @@ export async function sendMessage(
   conversationId: string,
   text: string,
   emit: (event: AgentEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** 这一步边界上要插入的消息来源；main 传过来，core 不去碰队列本身 */
+  takeSteering?: () => SteerInput[],
+  /** 这条用户输入的来路：id 要和界面上那条一致；steering 表示它是中途「插入」的 */
+  userInput?: { id?: string; steering?: boolean }
 ): Promise<void> {
   /** ====================  新的  ==================== */
   // 模型
@@ -27,8 +32,26 @@ export async function sendMessage(
   getConversationTitle(history.length === 0, conversationId, text, emit)
   // 初始化调试日志
   const debugLog = createDebugLog(conversationId)
-  // 用户输入
-  const userMessage = new HumanMessage({ content: text, id: randomUUID() })
+  /**
+   * 本轮已经交给图的插入消息。
+   * 界面要把同一轮切成几段显示，得知道最后一段从哪开始；中断时也靠它补落库。
+   */
+  const steered: SteerInput[] = []
+  // 注册这一轮的插入消息来源（节点按 thread_id 反查），本轮结束注销
+  const releaseSteering =
+    takeSteering === undefined
+      ? undefined
+      : setSteeringSource(conversationId, () => {
+          const items = takeSteering()
+          steered.push(...items)
+          return items
+        })
+  // 用户输入。steering 标记跟着消息一起落库，重开对话仍认得出它是中途插入的
+  const userMessage = new HumanMessage({
+    content: text,
+    id: userInput?.id ?? randomUUID(),
+    additional_kwargs: userInput?.steering === true ? { steering: true } : {}
+  })
   // 输出内容
   let reply = ''
   // 思考内容
@@ -65,6 +88,9 @@ export async function sendMessage(
       // 事件推给界面了，这里再当正文拼一遍，就会先显示一段未格式化的原文、
       // 收尾时又被工具块替换掉——同一份内容出现两次
       if (messageChunk.getType() === 'tool') continue
+      // 「插入」的消息也会作为完整消息从流里冒出来，界面那边 main 已经单独推过一条；
+      // 这里再当正文拼一遍，会把用户的话塞进助手气泡
+      if (messageChunk.getType() === 'human') continue
 
       // 获取思考内容和返回值
       const think = parseReasoning(messageChunk)
@@ -96,8 +122,9 @@ export async function sendMessage(
     const after = await graph.getState({ configurable: config.configurable })
     const produced = (after.values?.messages ?? []) as BaseMessage[]
     // 这一轮新增的消息：带工具调用时是好几条（AI 要工具 → tool 结果 → AI 正文），
-    // 界面上一次调用只该占一行，所以合并成一条气泡再推
-    const merged = toMergedAssistantView(produced.slice(history.length))
+    // 界面上一次调用只该占一行，所以合并成一条气泡再推。
+    // 中途插入过消息的话，界面里前面几段已经各自收尾了，这里只合并最后一段
+    const merged = toMergedAssistantView(produced.slice(segmentStart(produced)))
     // 兜底：图没落 checkpoint 时用流里攒的正文自己拼一条
     const fallback = new AIMessage({
       content: reply,
@@ -137,8 +164,18 @@ export async function sendMessage(
     })
     throw err
   } finally {
+    // 这一轮跑完了，注销插入消息来源，别让后面的轮次拿到旧闭包
+    releaseSteering?.()
     // 整轮结束后把原始输出写入log文件
     await debugLog.debugLogFlush()
+  }
+
+  /** 「最后一段」在 produced 里的起点：最后一次插入之后；没插入过就是本轮开头 */
+  function segmentStart(produced: BaseMessage[]): number {
+    const lastSteer = steered[steered.length - 1]
+    if (lastSteer === undefined) return history.length
+    const at = produced.findIndex((message) => message.id === lastSteer.id)
+    return at === -1 ? history.length : at + 1
   }
 
   /** 从 updates 流里挑出「模型要调工具」和「工具跑完了」，推给界面 */
@@ -187,10 +224,18 @@ export async function sendMessage(
       content: reply,
       additional_kwargs: { status: 'aborted', reasoning_content: reasoning }
     })
+    // 已经点过「插入」、界面也显示出来了、图却还没跑到那一步的消息：一并补进 checkpoint，
+    // 否则刷新一下它们就从对话里消失了
+    const stragglers = (takeSteering?.() ?? []).map(
+      (item) => new HumanMessage({ content: item.text, id: item.id })
+    )
     try {
       // 注意只传 configurable：config.signal 此刻已经是 aborted 的状态，
       // 带着它 writeState 会立刻被 Runnable 层拒掉，半截内容就丢了
-      await graph.updateState({ configurable: config.configurable }, { messages: [aborted] })
+      await graph.updateState(
+        { configurable: config.configurable },
+        { messages: [aborted, ...stragglers] }
+      )
     } catch (err) {
       console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)
     }

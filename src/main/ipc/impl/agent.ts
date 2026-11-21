@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { BrowserWindow } from 'electron'
 import { IPC } from '../../../shared/ipc'
-import type { AgentEvent } from '../../../shared/types/agents'
+import type { AgentEvent, QueueItem, SendResult } from '../../../shared/types/agents'
 import type { ContentBlock } from '../../../shared/types/messages'
 import { sendMessage } from '../../../core/export'
+import type { SteerInput } from '../../../core/export'
 
 /**
  * 正在运行的对话
@@ -12,6 +14,30 @@ import { sendMessage } from '../../../core/export'
  * value: 停止信号
  */
 const running = new Map<string, AbortController>()
+
+/** 一个对话的待发输入 */
+interface Inbox {
+  /** 等本轮结束再发（界面上的排队条就是它） */
+  queued: QueueItem[]
+  /** 已经点了「插入」，等模型在下一个 step 边界取走 */
+  steering: QueueItem[]
+}
+
+/**
+ * 排队内容，只活在进程里：应用一重启就没了。
+ * 架构上它就是 main 侧的 Inbox——放这儿而不是渲染层，是为了切走对话、开第二个窗口时都还在。
+ */
+const inboxes = new Map<string, Inbox>()
+
+/** 取（或新建）某个对话的排队 */
+function inboxOf(conversationId: string): Inbox {
+  let box = inboxes.get(conversationId)
+  if (box === undefined) {
+    box = { queued: [], steering: [] }
+    inboxes.set(conversationId, box)
+  }
+  return box
+}
 
 /**
  * 正在生成中的一轮 → 已生成的内容
@@ -111,28 +137,113 @@ function broadcast(event: AgentEvent): void {
   }
 }
 
-export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
-  /** 发送对话 */
-  ipcMain.handle(IPC.agent.send, async (_event, conversationId: unknown, text: unknown) => {
-    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
-      throw new Error('agent.send: conversationId 必须是非空字符串')
-    }
-    if (typeof text !== 'string' || text.trim() === '') {
-      throw new Error('agent.send: text 必须是非空字符串')
-    }
-    // 同一对话不允许
-    if (running.has(conversationId)) {
-      throw new Error('该对话正在生成中，请先停止')
-    }
-    const controller = new AbortController()
-    running.set(conversationId, controller)
-
-    try {
-      return await sendMessage(conversationId, text, broadcast, controller.signal)
-    } finally {
-      running.delete(conversationId)
-    }
+/** 排队变化推给界面 */
+function broadcastQueue(conversationId: string): void {
+  broadcast({
+    type: 'queue',
+    conversationId,
+    queue: [...inboxOf(conversationId).queued]
   })
+}
+
+/**
+ * 图在 step 边界调这个，把这一刻的插入消息取走。
+ * 取走即从队里删掉：同一条不能喂给模型两次。
+ */
+function takeSteering(conversationId: string): SteerInput[] {
+  const box = inboxes.get(conversationId)
+  if (box === undefined || box.steering.length === 0) return []
+  const items = box.steering
+  box.steering = []
+  return items.map((item) => ({ id: item.id, text: item.text }))
+}
+
+/** 一轮要用哪条输入，以及它是不是中途「插入」的 */
+interface TurnInput {
+  item: QueueItem
+  steering: boolean
+}
+
+/**
+ * 一个对话的发送循环：先发首条，本轮结束后接着发排队里的下一条。
+ *
+ * 优先发 `steering` 里剩下的——那是「插入」时界面已经显示出来、但本轮没跑到那一步的消息，
+ * 不能丢；它们会作为下一轮的用户输入，id 与界面上那条一致，前端按 id 去重。
+ */
+async function runConversation(
+  conversationId: string,
+  first: TurnInput,
+  controller: AbortController
+): Promise<void> {
+  const box = inboxOf(conversationId)
+  let next: TurnInput | undefined = first
+
+  while (next !== undefined) {
+    await sendMessage(
+      conversationId,
+      next.item.text,
+      broadcast,
+      controller.signal,
+      () => takeSteering(conversationId),
+      { id: next.item.id, steering: next.steering }
+    )
+    if (controller.signal.aborted) return
+    const leftover = box.steering.shift()
+    if (leftover !== undefined) {
+      next = { item: leftover, steering: true }
+    } else {
+      const queued = box.queued.shift()
+      next = queued === undefined ? undefined : { item: queued, steering: false }
+    }
+    broadcastQueue(conversationId)
+  }
+}
+
+export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
+  /**
+   * 发送对话。
+   * 正在生成时不再报错，而是进排队，等本轮结束自动发。
+   */
+  ipcMain.handle(
+    IPC.agent.send,
+    async (_event, conversationId: unknown, text: unknown): Promise<SendResult> => {
+      if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+        throw new Error('agent.send: conversationId 必须是非空字符串')
+      }
+      if (typeof text !== 'string' || text.trim() === '') {
+        throw new Error('agent.send: text 必须是非空字符串')
+      }
+
+      // 生成中：入队
+      if (running.has(conversationId)) {
+        const box = inboxOf(conversationId)
+        box.queued.push({ id: randomUUID(), text })
+        broadcastQueue(conversationId)
+        return { status: 'queued', queue: [...box.queued] }
+      }
+
+      const controller = new AbortController()
+      running.set(conversationId, controller)
+
+      try {
+        await runConversation(
+          conversationId,
+          { item: { id: randomUUID(), text }, steering: false },
+          controller
+        )
+        return { status: 'sent' }
+      } finally {
+        // 停下后剩下的排队不再有意义：留着会在下次发送时突然冒出来
+        const box = inboxes.get(conversationId)
+        if (box !== undefined) {
+          box.queued = []
+          box.steering = []
+        }
+        broadcastQueue(conversationId)
+        running.delete(conversationId)
+      }
+    }
+  )
 
   /** 中断对话 */
   ipcMain.handle(IPC.agent.abort, (_event, conversationId: unknown) => {
@@ -150,5 +261,50 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     // 流已经结束就不给快照：那一轮已经落库，客户端重读历史就能拿到，
     // 再补一条占位会变成永远填不上的空气泡
     return running.has(conversationId) ? (live.get(conversationId) ?? null) : null
+  })
+
+  /**
+   * 把排队里的一条插入当前轮。
+   *
+   * 两条动作：从排队挪进 steering，以及立刻把这条消息推给界面——视觉上它已经进了对话，
+   * 但模型要等当前这一轮的下一个 step 边界才收到（正在吐的那段文字不会被打断）。
+   */
+  ipcMain.handle(IPC.agent.insert, (_event, conversationId: unknown, itemId: unknown) => {
+    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+      throw new Error('agent.insert: conversationId 必须是非空字符串')
+    }
+    if (typeof itemId !== 'string' || itemId.trim() === '') {
+      throw new Error('agent.insert: itemId 必须是非空字符串')
+    }
+
+    const box = inboxes.get(conversationId)
+    if (box === undefined) return
+    const at = box.queued.findIndex((item) => item.id === itemId)
+    if (at === -1) return
+
+    const [item] = box.queued.splice(at, 1)
+    box.steering.push(item)
+
+    broadcast({
+      type: 'user-steering',
+      conversationId,
+      message: {
+        id: item.id,
+        role: 'user',
+        content: [{ type: 'text', text: item.text }],
+        status: 'done',
+        metadata: null,
+        steering: true
+      }
+    })
+    broadcastQueue(conversationId)
+  })
+
+  /** 取排队内容（切回对话时拉一次） */
+  ipcMain.handle(IPC.agent.queue, (_event, conversationId: unknown): QueueItem[] => {
+    if (typeof conversationId !== 'string' || conversationId.trim() === '') {
+      throw new Error('agent.queue: conversationId 必须是非空字符串')
+    }
+    return [...inboxOf(conversationId).queued]
   })
 }

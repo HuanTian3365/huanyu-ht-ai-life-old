@@ -48,6 +48,30 @@ export type AgentEvent =
       conversationId: string
       title: string
     }
+  | /** 用户把排队项「插入」当前轮：界面立即显示，模型在下一个 step 边界才收到 */ {
+      type: 'user-steering'
+      conversationId: string
+      message: MessageView
+    }
+  | /** 排队内容变了（入队、被插入、被领取） */ {
+      type: 'queue'
+      conversationId: string
+      queue: QueueItem[]
+    }
+
+/**
+ * 排队项。
+ *
+ * 生成期间用户又发的一条先躺在这里，等本轮结束才发；点「插入」就转成 steering，
+ * 交给正在跑的这一轮，在它的下一个 step 边界被模型读到。
+ */
+export interface QueueItem {
+  id: string
+  text: string
+}
+
+/** `agent:send` 的结果：sent 表示整轮跑完了，queued 表示正在生成、这条已进排队 */
+export type SendResult = { status: 'sent' } | { status: 'queued'; queue: QueueItem[] }
 
 /** 正在生成中的一轮的快照（进程内，应用重启即失效） */
 export interface ActiveStream {

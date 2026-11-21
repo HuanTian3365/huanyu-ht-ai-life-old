@@ -1,16 +1,41 @@
 import { conversationApi, agentApi } from '@renderer/lib/ipc'
 import { startTransition, useEffect, useRef, useState } from 'react'
 import type { ContentBlock, MessageView } from '@shared/types/messages'
-import type { ActiveStream, AgentEvent } from '@shared/types/agents'
+import type { ActiveStream, AgentEvent, QueueItem } from '@shared/types/agents'
 
-/** 占位气泡的临时 id：既当 React 的列表 key，也用来认出「这条还没落库」；落库后会被真身的 id 顶掉 */
-const PENDING_ID = 'pending'
+/** 占位气泡的临时 id 前缀：既当 React 的列表 key，也用来认出「这条还没落库」；落库后会被真身的 id 顶掉 */
+const PENDING_PREFIX = 'pending:'
+
+/**
+ * 造一张新占位气泡的 id。
+ *
+ * 一轮里被「插入」切过段之后会有好几段回复，一段一张占位气泡，
+ * 所以不能再用一个固定 id 认人——只靠前缀区分「还没落库」，靠位置区分是哪一段。
+ */
+function makePendingId(): string {
+  return `${PENDING_PREFIX}${crypto.randomUUID()}`
+}
+
+/** 这条是不是还没落库的占位气泡 */
+function isPending(message: MessageView): boolean {
+  return message.id.startsWith(PENDING_PREFIX)
+}
+
+/** 最后一张占位气泡的下标：流式增量永远落在它上面 */
+function lastPendingAt(messages: MessageView[]): number {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (isPending(messages[i])) return i
+  }
+  return -1
+}
 
 export interface UseChatResult {
   /** 当前对话的标题 */
   title: string
   /** 当前对话的消息，按顺序排好 */
   messages: MessageView[]
+  /** 排队中、等本轮结束再发的消息 */
+  queue: QueueItem[]
   /** 第一次加载、或者刚切换对话时为 true */
   isLoading: boolean
   /** 发生状态 true:发送中 false:等待输入 */
@@ -23,12 +48,15 @@ export interface UseChatResult {
   send: (text: string) => Promise<boolean>
   /** 停止当前对话的生成 */
   abort: () => Promise<void>
+  /** 把排队里的一条插入当前轮 */
+  insert: (itemId: string) => Promise<void>
 }
 
-/** 一个对话的全部状态：消息列表、发送中、错误、发送、停止 */
+/** 一个对话的全部状态：消息列表、排队、发送中、错误、发送、停止、插入 */
 export function useChat(conversationId: string | null): UseChatResult {
   const [title, setTitle] = useState('')
   const [messages, setMessages] = useState<MessageView[]>([])
+  const [queue, setQueue] = useState<QueueItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSending, setIsSending] = useState(false)
   const [isReplying, setIsReplying] = useState(false)
@@ -48,6 +76,7 @@ export function useChat(conversationId: string | null): UseChatResult {
     // 加载历史消息记录
     async function load(): Promise<void> {
       setMessages([])
+      setQueue([])
       setIsSending(false)
       setIsReplying(false)
 
@@ -60,13 +89,15 @@ export function useChat(conversationId: string | null): UseChatResult {
       setError(null)
 
       try {
-        const [res, snap] = await Promise.all([
+        const [res, snap, queued] = await Promise.all([
           conversationApi.listMessages(conversationId),
-          agentApi.snapshot(conversationId)
+          agentApi.snapshot(conversationId),
+          agentApi.queue(conversationId)
         ])
         console.log('[对话列表]:', res)
         if (cancelled) return
         setMessages(snap === null ? res : applySnapshot(res, snap))
+        setQueue(queued)
         // 后端还在跑 → 按钮显示「停止」而不是「发送」
         setIsSending(snap !== null)
         // 有快照说明这一轮还没结束，加载提示照旧挂着
@@ -98,6 +129,11 @@ export function useChat(conversationId: string | null): UseChatResult {
     const off = agentApi.onEvent((event) => {
       // 别的对话发来的事件直接忽略（另一个对话可能还在生成）
       if (event.conversationId !== conversationId) return
+      // 排队内容不进消息列表，单独维护
+      if (event.type === 'queue') {
+        setQueue(event.queue)
+        return
+      }
       // 流式增量是高频更新，降成 transition
       if (event.type === 'assistant-delta') {
         startTransition(() => setMessages((prev) => applyAgentEvent(prev, event)))
@@ -131,21 +167,25 @@ export function useChat(conversationId: string | null): UseChatResult {
     setIsSending(true)
     setError(null)
 
+    /** 这一轮是不是真的跑完了：排队返回时本轮还在生成，不能收掉发送态 */
+    let finished = false
+
     try {
-      // 等模型全部说完才返回，中间的内容靠事件一条条推过来
-      await agentApi.send(targetId, text)
+      // 等模型全部说完才返回；正在生成时返回 queued，这条已经进排队
+      const result = await agentApi.send(targetId, text)
+      finished = result.status === 'sent'
+      if (result.status === 'queued') setQueue(result.queue)
       return true
     } catch (err) {
       // 走到这里的都是「没发出去」。模型报错时 loop 会先落一条 error 消息，
       // 气泡里已经看得到，这里再补一条顶部提示是为了 main 侧拒绝的情况
-      //（例如该对话正在生成中），否则用户会看到「点了没反应」。
       if (currentIdRef.current === targetId) {
         setError(err instanceof Error ? err.message : String(err))
       }
       return false
     } finally {
       // 用户已经切走了，别去改新对话的状态
-      if (currentIdRef.current === targetId) {
+      if (finished && currentIdRef.current === targetId) {
         setIsSending(false)
         // 兜底：这一轮无论怎么结束（正常、报错、中断），await 一返回就说明没人再往外推东西了
         setIsReplying(false)
@@ -160,15 +200,23 @@ export function useChat(conversationId: string | null): UseChatResult {
     // 这里不关发送状态，等真正停下来再关（见 send 的 finally）
   }
 
+  // 把排队里的一条插入当前轮
+  async function insert(itemId: string): Promise<void> {
+    if (conversationId === null) return
+    await agentApi.insert(conversationId, itemId)
+  }
+
   return {
     title,
     messages,
+    queue,
     isLoading,
     isSending,
     isReplying,
     error,
     send,
-    abort
+    abort,
+    insert
   }
 }
 
@@ -208,37 +256,59 @@ function appendReasoning(content: MessageView['content'], delta: string): Messag
 function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageView[] {
   switch (event.type) {
     case 'user-message':
-      // 去重：切对话时 listMessages 可能已经拉到了这条，事件晚到就会重复 append
+      // 去重：切对话时 listMessages 可能已经拉到了这条，事件晚到就会重复 append。
+      // 先把同 id 的占位/旧条目剔掉，再追加——「插入」的消息会先以 user-steering 露过一次
       return messages.some((m) => m.id === event.message.id)
         ? messages
         : [...messages, event.message]
 
-    case 'assistant-start':
+    case 'assistant-start': {
+      // 上一张占位还空着（点过「插入」、新的一段还没开始吐字）就接着用它，
+      // 别再造一张，否则列表末尾会多一个永远填不上的空气泡
+      const last = messages[messages.length - 1]
+      if (last !== undefined && isPending(last) && last.content.length === 0) return messages
       return [...messages, pendingMessage([])]
+    }
 
-    case 'assistant-delta':
-      return messages.map((m) =>
-        m.id === PENDING_ID ? { ...m, content: appendDelta(m.content, event.text) } : m
+    case 'assistant-delta': {
+      const at = lastPendingAt(messages)
+      if (at === -1) return messages
+      return messages.map((m, index) =>
+        index === at ? { ...m, content: appendDelta(m.content, event.text) } : m
       )
+    }
 
-    case 'reasoning-delta':
-      return messages.map((m) =>
-        m.id === PENDING_ID ? { ...m, content: appendReasoning(m.content, event.text) } : m
+    case 'reasoning-delta': {
+      const at = lastPendingAt(messages)
+      if (at === -1) return messages
+      return messages.map((m, index) =>
+        index === at ? { ...m, content: appendReasoning(m.content, event.text) } : m
       )
+    }
 
     case 'assistant-end': {
       // 找到占位就整条替换成库里的真身（含真 id / metadata）
-      const at = messages.findIndex((m) => m.id === PENDING_ID)
-      if (at !== -1) return messages.map((m, index) => (index === at ? event.message : m))
-      // 找不到说明中途切走又切回来了，占位已经被 listMessages 覆盖掉。
-      // 直接追加，保证最终能看到这条消息。
-      return [...messages, event.message]
+      const at = lastPendingAt(messages)
+      if (at === -1) {
+        // 找不到说明中途切走又切回来了，占位已经被 listMessages 覆盖掉。
+        // 直接追加，保证最终能看到这条消息。
+        return [...messages, event.message]
+      }
+      const target = messages[at]
+      // 插入之后新开的那张一直没等到输出：说明本轮就到这儿结束了，把它收掉。
+      // 换成上一段的内容会让同一段话显示两遍
+      if (target !== undefined && target.content.length === 0) {
+        return messages.filter((_message, index) => index !== at)
+      }
+      return messages.map((m, index) => (index === at ? event.message : m))
     }
 
-    case 'tool-start':
+    case 'tool-start': {
       // 工具调用挂在正在生成的那条占位里：先出一块「执行中」，等 tool-end 补结果
-      return messages.map((m) =>
-        m.id === PENDING_ID
+      const at = lastPendingAt(messages)
+      if (at === -1) return messages
+      return messages.map((m, index) =>
+        index === at
           ? {
               ...m,
               content: [
@@ -255,11 +325,14 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
             }
           : m
       )
+    }
 
-    case 'tool-end':
+    case 'tool-end': {
       // 把结果填回对应的那一块；找不到（比如占位已被替换）就不动
-      return messages.map((m) =>
-        m.id === PENDING_ID
+      const at = lastPendingAt(messages)
+      if (at === -1) return messages
+      return messages.map((m, index) =>
+        index === at
           ? {
               ...m,
               content: m.content.map((block) =>
@@ -270,9 +343,26 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
             }
           : m
       )
+    }
 
+    case 'user-steering': {
+      // 「插入」的消息：界面上立刻出现，它前面那一段回复就此收尾，
+      // 后面来的增量要落到一张新的占位气泡上——不然新内容会顶在插入行上方
+      const existed = messages.some((m) => m.id === event.message.id)
+      const at = lastPendingAt(messages)
+      const previous = at === -1 ? undefined : messages[at]
+      // 前一段一个字都还没吐出来就被插断：那张空占位收掉，留着只会是个空气泡
+      const base =
+        at !== -1 && previous !== undefined && previous.content.length === 0
+          ? messages.filter((_message, index) => index !== at)
+          : messages
+      const appended = existed ? base : [...base, event.message]
+      return [...appended, pendingMessage([])]
+    }
+
+    case 'queue':
     case 'title':
-      // 标题由 useConversationList 负责，这里不处理
+      // 排队与标题不归消息列表管
       return messages
   }
 }
@@ -283,18 +373,18 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
  * 同一个会话同时只有一轮，所以列表里已经有占位就不再造第二条。
  */
 function applySnapshot(messages: MessageView[], snapshot: ActiveStream): MessageView[] {
-  if (messages.some((m) => m.id === PENDING_ID)) return messages
+  if (lastPendingAt(messages) !== -1) return messages
   return [...messages, pendingMessage(snapshot.blocks)]
 }
 
 /**
  * 造一条「还没落库」的占位气泡。
  *
- * 它靠 `id === PENDING_ID` 被认出来：delta 往里拼字、assistant-end 把它整条换成库里那份。
+ * 它靠 id 前缀被认出来：delta 往里拼字、assistant-end 把它整条换成库里那份。
  */
 function pendingMessage(blocks: MessageView['content']): MessageView {
   return {
-    id: PENDING_ID,
+    id: makePendingId(),
     role: 'assistant',
     content: blocks,
     status: 'done',

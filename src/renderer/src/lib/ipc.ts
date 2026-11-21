@@ -44,5 +44,10 @@ export const agentApi = {
   /** 监听事件 */
   onEvent: (callback: (event: AgentEvent) => void) => window.api.agent.onEvent(callback),
   /** 获取对话快照 */
-  snapshot: (conversationId: string) => window.api.agent.snapshot(conversationId)
+  snapshot: (conversationId: string) => window.api.agent.snapshot(conversationId),
+  /** 把排队里的一条插入当前轮 */
+  insert: (conversationId: string, itemId: string) =>
+    window.api.agent.insert(conversationId, itemId),
+  /** 取该对话的排队内容 */
+  queue: (conversationId: string) => window.api.agent.queue(conversationId)
 }

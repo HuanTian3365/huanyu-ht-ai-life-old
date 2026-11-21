@@ -139,19 +139,26 @@ function toStatus(message: BaseMessage): MessageStatus {
   return status === 'aborted' || status === 'error' ? status : 'done'
 }
 
+/** 这条用户消息是不是生成期间「插入」进去的（标记同样落在 additional_kwargs 里） */
+function isSteering(message: BaseMessage): boolean {
+  return message.additional_kwargs?.steering === true
+}
+
 /**
  * 投影一条 LangChain 消息。
  *
  * id 直接用消息自己的：LangGraph 落库时保证有，没有就是数据本身有问题，不在这儿补。
  */
 export function toChatMessage(message: BaseMessage): MessageView {
-  return {
+  const view: MessageView = {
     id: message.id as string,
     role: ROLE_MAP[message.getType()] ?? 'system',
     content: toBlocks(message),
     status: toStatus(message),
     metadata: toMetadata(message)
   }
+  if (isSteering(message)) view.steering = true
+  return view
 }
 
 /** 批量投影：state 里的 messages 数组 → 界面要的历史 */

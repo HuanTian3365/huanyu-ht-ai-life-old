@@ -16,12 +16,14 @@ export default function ChatIndex(): React.JSX.Element {
         <MessageList
           conversationId={conversationId ?? null}
           messages={chat.messages}
+          queue={chat.queue}
           isLoading={chat.isLoading}
           isSending={chat.isSending}
           isReplying={chat.isReplying}
           error={chat.error}
           onSend={chat.send}
           onAbort={chat.abort}
+          onInsert={(itemId) => void chat.insert(itemId)}
         />
       </div>
     </div>

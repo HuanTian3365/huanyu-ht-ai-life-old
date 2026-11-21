@@ -8,9 +8,11 @@ import {
 } from '@renderer/components/ui/message-scroller'
 
 import type { MessageView } from '@shared/types/messages'
+import type { QueueItem } from '@shared/types/agents'
 import clsx from 'clsx'
 import { useCallback, useEffect, useRef } from 'react'
 import Composer from './Composer'
+import ComposerQueue from './ComposerQueue'
 import MessageItem from './MessageItem'
 import MessageLoading from './MessageLoading'
 
@@ -23,6 +25,8 @@ interface Props {
   /** 当前对话 id：切对话后要重新贴底，列表得知道自己换的是哪个对话 */
   conversationId: string | null
   messages: MessageView[]
+  /** 排队中、等本轮结束再发的消息 */
+  queue: QueueItem[]
   isLoading: boolean
   isSending: boolean
   /** 本轮是否真的在回复中（不含发送的瞬间），加载提示只看它 */
@@ -30,15 +34,19 @@ interface Props {
   error: string | null
   onSend: (text: string) => Promise<boolean>
   onAbort: () => Promise<void>
+  /** 把排队里的一条插入当前轮 */
+  onInsert: (itemId: string) => void
 }
 export default function MessageList({
   conversationId,
   messages,
+  queue,
   isLoading,
   isSending,
   isReplying,
   onSend,
-  onAbort
+  onAbort,
+  onInsert
 }: Props): React.JSX.Element {
   //
   const viewportRef = useRef<HTMLDivElement | null>(null)
@@ -135,11 +143,13 @@ export default function MessageList({
             {/* 输入区 */}
             <div className="sticky bottom-0 z-10 right-0 -mx-10 mt-auto bg-background px-10 pb-5">
               <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)] data-[direction=end]:right-0" />
+              <ComposerQueue items={queue} onInsert={onInsert} />
               <Composer
                 isSending={isSending}
                 onSend={onSend}
                 onInterrupt={() => void onAbort()}
-                onQueue={() => {}}
+                // 生成中再发的也走 send：main 会把它放进排队，等本轮结束自动发
+                onQueue={(value) => void onSend(value)}
               />
             </div>
           </MessageScrollerContent>

@@ -17,7 +17,11 @@ export const IPC = {
     /** 事件推送（main → renderer） */
     event: 'agent:event',
     /** 取进行中那一轮的快照 */
-    snapshot: 'agent:snapshot'
+    snapshot: 'agent:snapshot',
+    /** 把排队里的一条立即插入当前轮 */
+    insert: 'agent:insert',
+    /** 取该对话的排队内容 */
+    queue: 'agent:queue'
   },
   /** 工作区：列表第一层 */
   workspace: {
