@@ -1,5 +1,5 @@
 import { conversationApi, agentApi } from '@renderer/lib/ipc'
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import type { MessageView } from '@shared/types/messages'
 import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 
@@ -97,7 +97,12 @@ export function useChat(conversationId: string | null): UseChatResult {
     const off = agentApi.onEvent((event) => {
       // 别的对话发来的事件直接忽略（另一个对话可能还在生成）
       if (event.conversationId !== conversationId) return
-      setMessages((prev) => applyAgentEvent(prev, event))
+      // 流式增量是高频更新，降成 transition
+      if (event.type === 'assistant-delta') {
+        startTransition(() => setMessages((prev) => applyAgentEvent(prev, event)))
+      } else {
+        setMessages((prev) => applyAgentEvent(prev, event))
+      }
       switch (event.type) {
         // user-message 说明 main 已经受理了这条，之后才轮到她在回，加载提示从这时开始挂
         case 'user-message':
