@@ -6,6 +6,7 @@ import mount from './mount'
 import 'dotenv/config'
 import { disposeCore, initCore } from '../core/export'
 import { closeDatabase, getDatabase, openDatabase } from './database'
+import { ensureDirs, paths } from './paths'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -52,11 +53,12 @@ app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  // 准备用户数据目录（~/.huanyu，开发时 ~/.huanyu-dev），见 paths.ts
+  await ensureDirs()
   // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
-  // TODO: 后期优化文件路径
-  await openDatabase(join(app.getAppPath(), 'data', 'workSpace.db'))
-  // 初始化 core
-  initCore({ database: getDatabase() })
+  await openDatabase(paths.db)
+  // 初始化 core：日志目录由这里注入，core 自己不碰 Electron
+  initCore({ database: getDatabase(), logDir: paths.logs })
 
   // 通过注册中心给ipc添加事件
   mount(ipcMain)

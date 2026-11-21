@@ -11,10 +11,16 @@ import { appendFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AIMessage, BaseMessage } from '@langchain/core/messages'
 
-/** 日志目录，相对 cwd（dev 下就是项目根） */
-// TODO(优化): 打包后 cwd 可能指向安装目录，到时候改成 userData 下的 logs
-const LOG_DIR = 'log'
-const LOG_FILE = join(LOG_DIR, 'log.txt')
+/**
+ * 日志目录。由 main 在 `initCore` 时注入（打包 `~/.huanyu/logs`，开发 `~/.huanyu-dev/logs`）：
+ * core 不依赖 Electron，拿不到 `app.getPath`，路径只能从外面给。
+ */
+let logDir = 'log'
+
+/** 设置日志目录。注入之前用默认值，保证脱离应用单独跑（`pnpm test`）也不炸 */
+export function setLogDir(dir: string): void {
+  logDir = dir
+}
 
 /** 一次对话之间的分隔线 */
 const SEPARATOR = '='.repeat(10)
@@ -72,7 +78,7 @@ interface AgentLogEntry {
 /** 追加一次对话的原始输出。内部吞掉所有异常：日志不能影响对话本身 */
 async function appendAgentLog(entry: AgentLogEntry): Promise<void> {
   try {
-    await mkdir(LOG_DIR, { recursive: true })
+    await mkdir(logDir, { recursive: true })
 
     const parts: string[] = [SEPARATOR]
     parts.push(`time: ${new Date().toISOString()}`)
@@ -86,7 +92,7 @@ async function appendAgentLog(entry: AgentLogEntry): Promise<void> {
     })
 
     parts.push('')
-    await appendFile(LOG_FILE, parts.join('\n') + '\n', 'utf8')
+    await appendFile(join(logDir, 'log.txt'), parts.join('\n') + '\n', 'utf8')
   } catch {
     // 静默：日志失败无所谓
   }
