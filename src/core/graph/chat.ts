@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { LangGraphRunnableConfig } from '@langchain/langgraph'
 import { END, START, StateGraph } from '@langchain/langgraph'
@@ -74,12 +73,6 @@ export function toRunnableConfig(turn: TurnConfig): LangGraphRunnableConfig {
     signal: turn.signal
   }
 }
-
-/** 生成一条新的 assistant id（流式需要「先有 id 再有内容」） */
-export function newAssistantId(): string {
-  return randomUUID()
-}
-
 /**
  * 读一个会话的全部历史。
  *

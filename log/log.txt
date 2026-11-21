@@ -1403,3 +1403,692 @@ steps: 1
   }
 }
 
+==========
+time: 2026-11-21T09:20:53.733Z
+conversation: f49c2240-e92a-44f5-82a4-d63c03640b4e
+steps: 1
+--- step 1 ---
+{
+  "content": "# 自我介绍\n\n大家好！我是一名热爱生活、积极向上的年轻人。很高兴能借此机会向大家介绍自己。\n\n在性格方面，我为人真诚、乐观开朗，善于与人沟通交流。我相信真诚是建立信任的基础，因此在工作与生活中，我始终坚持坦诚待人、踏实做事。同时，我也具备较强的适应能力和抗压能力，面对困难和挑战时，能够保持冷静，积极寻找解决问题的方法。\n\n在学习与工作方面，我始终保持着强烈的求知欲和上进心。在校期间，我认真学习专业知识，成绩优异，并积极参与各类实践活动，锻炼了自己的组织协调能力和团队合作精神。在工作岗位上，我勤恳敬业，注重细节，善于总结经验，不断提升自己的专业素养和综合能力。我深知，只有不断学习、不断进步，才能跟上时代的步伐。\n\n在兴趣爱好方面，我的生活丰富多彩。我喜欢阅读，书籍让我开阔视野、增长见识；我热爱运动，跑步和打羽毛球让我保持健康的体魄和充沛的精力；我也喜欢旅行，在旅途中感受不同的风土人情，让心灵得到放松与滋养。\n\n在未来的规划中，我希望能够在一个充满机遇的平台上施展才华，与优秀的伙伴们并肩奋斗，实现个人价值与团队发展的双赢。我愿意从点滴做起，虚心学习，踏实进取，为集体贡献自己的一份力量。\n\n最后，我想说：态度决定高度，细节决定成败。我会以饱满的热情、认真负责的态度，迎接每一天的挑战。谢谢大家！",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 596,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.02,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 90,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 90,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 686
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 45,
+    "output_tokens": 298,
+    "total_tokens": 343,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:31:17.068Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！有什么我可以帮你的吗？",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Respond in Chinese."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 8,
+      "completion_tokens": 28,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 8,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 134,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 134,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 162
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 67,
+    "output_tokens": 14,
+    "total_tokens": 81,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 4
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:34:52.966Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😊 请问有什么需要帮忙的吗？",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Repeat greeting."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 128,
+      "cached_tokens": 128,
+      "completion_thinking_tokens": 6,
+      "completion_tokens": 30,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 6,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 128,
+      "prompt_cache_miss_tokens": 34,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 162,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 128,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 192
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 81,
+    "output_tokens": 15,
+    "total_tokens": 96,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 64
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 3
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:35:29.745Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好呀～ 😄 看起来你可能还不知道想聊什么？\n\n可以告诉我你想做什么，比如：\n- 问问题或查资料\n- 帮你写东西、翻译\n- 聊聊天、闲聊\n\n随便说点什么就行～",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "User said hello multiple times; be friendly, maybe prompt for a topic."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 128,
+      "cached_tokens": 128,
+      "completion_thinking_tokens": 30,
+      "completion_tokens": 142,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 30,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 128,
+      "prompt_cache_miss_tokens": 64,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 192,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 128,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 334
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 96,
+    "output_tokens": 71,
+    "total_tokens": 167,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 64
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 15
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:44:11.115Z
+conversation: f49c2240-e92a-44f5-82a4-d63c03640b4e
+steps: 1
+--- step 1 ---
+{
+  "content": "# 自我介绍\n\n大家好！非常荣幸有机会站在这里做自我介绍，接下来请允许我从几个方面简单介绍一下自己。\n\n首先，说说我的基本情况。我是一个目标明确、执行力强的人。无论是学习还是工作，我都习惯提前做好规划，把大目标拆解成小步骤，一步一个脚印地去完成。朋友们常说我“靠谱”，答应的事情一定尽力做到，这在我看来是对一个人最好的评价。\n\n其次，谈谈我的专业能力。多年的学习和实践，让我打下了扎实的专业基础，也培养了解决实际问题的能力。我不满足于“会做”，更追求“做好”。遇到不懂的问题，我会主动查资料、请教前辈，直到弄明白为止。这种刨根问底的习惯，让我在工作中少走了许多弯路。\n\n再者，说说我的性格特点。我是一个外圆内方的人，与人相处随和友善，但在原则问题上立场坚定。团队协作中，我愿意倾听不同的意见，也敢于表达自己的想法。我始终相信，一个人的力量是有限的，只有融入团队、互相成就，才能走得更远。\n\n生活中的我，兴趣广泛。闲暇时喜欢读书、听音乐，也会坚持锻炼身体。我相信健康的身体和充实的精神世界，是做好一切工作的基石。\n\n最后，我想说，选择比努力更重要，而坚持让选择变得有意义。如果能获得这个机会，我一定会全力以赴，用实际行动证明自己。我是一个值得信赖的人，希望也能成为大家愿意并肩同行的伙伴。\n\n谢谢大家！",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "User repeats; give a different variation."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 16,
+      "completion_tokens": 616,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 16,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.02,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 702,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 702,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952565381795256538",
+        "shared_models": []
+      },
+      "total_tokens": 1318
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 351,
+    "output_tokens": 308,
+    "total_tokens": 659,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 8
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:45:05.739Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好呀～ 😄 这已经是第四次啦！\n\n是不是在测试我？还是在犹豫想说什么？没关系，直接打出你想问的就行，比如“帮我写一封信”或者“讲个笑话”～\n\n我在这里等你哦！",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Fourth \"你好\". Be playful."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 128,
+      "cached_tokens": 128,
+      "completion_thinking_tokens": 14,
+      "completion_tokens": 114,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 14,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 128,
+      "prompt_cache_miss_tokens": 182,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 310,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 128,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 424
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 155,
+    "output_tokens": 57,
+    "total_tokens": 212,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 64
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 7
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:47:29.316Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好你好！👋\n\n第五次啦～我都数着呢 😆\n\n如果只是想随便打招呼，那我们就当作认识一下吧：我是AI助手，很高兴见到你！\n\n不过如果你有什么想说的，随时开口哦～",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Fifth hello, keep it light."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 256,
+      "cached_tokens": 256,
+      "completion_thinking_tokens": 16,
+      "completion_tokens": 112,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 16,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 256,
+      "prompt_cache_miss_tokens": 160,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 416,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 256,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 528
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 208,
+    "output_tokens": 56,
+    "total_tokens": 264,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 128
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 8
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:47:49.727Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！👋 第六次啦～\n\n我猜你可能在：\n1. **测试我会不会烦** —— 不会哦，我一直很耐心 😊\n2. **不知道说什么** —— 那我给你出个题：今天过得怎么样？\n3. **网络卡了** —— 那刷新一下再试试？\n\n或者，换个花样试试？比如打个\"!\"或者直接说你想聊的话题～",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Be playful, maybe gently suggest other options."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 18,
+      "completion_tokens": 190,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 18,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 134,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 518,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 708
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 259,
+    "output_tokens": 95,
+    "total_tokens": 354,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 192
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 9
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:48:20.086Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😊 \n\n第七次了哈哈，我们已经打了这么多招呼，都算老朋友了吧～\n\n要不这样，我换个方式：这次你不用再回复“你好”了，试试告诉我：\n- 你想问什么？\n- 或者今天发生了什么有趣的事？\n\n我洗耳恭听 👂",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 512,
+      "cached_tokens": 512,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 126,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 512,
+      "prompt_cache_miss_tokens": 184,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 696,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 512,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 822
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 348,
+    "output_tokens": 63,
+    "total_tokens": 411,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 256
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:48:53.505Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😄 第八次！\n\n好家伙，我们的对话已经变成“你好复读机”了 😂\n\n我宣布：**“你好”接龙挑战正式开始！**\n\n你：你好\n我：你好！\n你：你好！！\n我：你好！！！\n\n……这样下去我们能在宇宙热寂前聊到第一万次 😆\n\n认真说一句：如果你有任何问题、想聊的话题、需要帮忙的事，我随时待命。或者……你就喜欢这样打招呼？那也完全OK，我会一直陪你“你好”下去的～ 👋",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "Eighth time. Keep it light, maybe escalate humor."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 640,
+      "cached_tokens": 640,
+      "completion_thinking_tokens": 24,
+      "completion_tokens": 262,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 24,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.02,
+      "prompt_cache_hit_tokens": 640,
+      "prompt_cache_miss_tokens": 188,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 828,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 640,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 1090
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 414,
+    "output_tokens": 131,
+    "total_tokens": 545,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 320
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 12
+    }
+  }
+}
+
+==========
+time: 2026-11-21T09:49:06.187Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "Ciallo～(∠・ω< )⌒★\n\n哇，终于换词了！从“你好”切换回Ciallo，我就知道你是个二次元同好 😆\n\n这句经典的打招呼语来自galgame文化，配上那个经典的手势～ 我们的“你好”马拉松终于迎来了新篇章！\n\n那么，Ciallo之后……接下来是打\"giagiru\"，还是终于要告诉我你想聊什么了呢？😎",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "User is just playing around with greetings. Respond playfully in Chinese."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 768,
+      "cached_tokens": 768,
+      "completion_thinking_tokens": 28,
+      "completion_tokens": 220,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 28,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.02,
+      "prompt_cache_hit_tokens": 768,
+      "prompt_cache_miss_tokens": 304,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 1072,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 768,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952623181795262318",
+        "shared_models": []
+      },
+      "total_tokens": 1292
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 536,
+    "output_tokens": 110,
+    "total_tokens": 646,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 384
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 14
+    }
+  }
+}
+

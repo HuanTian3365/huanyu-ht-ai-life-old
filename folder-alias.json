@@ -163,5 +163,8 @@
     },
     "src/renderer/src/pages/Chat/components/MessageItem.tsx": {
         "description": "单条消息"
+    },
+    "src/core/utils/title.ts": {
+        "description": "生成对话标题"
     }
 }

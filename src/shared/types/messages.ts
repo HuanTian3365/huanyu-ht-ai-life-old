@@ -1,14 +1,3 @@
-/**
- * 消息相关的共享类型。
- *
- * 存储层（LangGraph checkpoint）里存的是 langchain 的 `BaseMessage`；
- * 这里的 `MessageView` 是**投影出来的界面视图模型**：只保留渲染需要的字段，
- * 并补上 langchain 没有的概念（`seq`、`status`、error / unknown block）。
- *
- * 转换是单向的：`BaseMessage → MessageView`，见 `core/message/projection.ts`。
- * 不要再出现反方向的转换——消息进图时本来就是 langchain 类型。
- */
-
 /** 角色 */
 export type MessageRole = 'user' | 'assistant' | 'tool' | 'system'
 

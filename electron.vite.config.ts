@@ -16,6 +16,8 @@ import tailwindcss from '@tailwindcss/vite'
 const nodeAlias = [
   { find: /^@core$/, replacement: resolve('src/core/export.ts') },
   { find: /^@core\//, replacement: `${resolve('src/core')}/` },
+  { find: /^@main$/, replacement: resolve('src/main/export.ts') },
+  { find: /^@main\//, replacement: `${resolve('src/main')}/` },
   { find: /^@shared\//, replacement: `${resolve('src/shared')}/` }
 ]
 

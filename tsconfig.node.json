@@ -17,6 +17,12 @@
       "@core/*": [
         "src/core/*"
       ],
+      "@main": [
+        "src/main/export.ts"
+      ],
+      "@main/*": [
+        "src/main/*"
+      ],
       "@shared/*": [
         "src/shared/*"
       ]

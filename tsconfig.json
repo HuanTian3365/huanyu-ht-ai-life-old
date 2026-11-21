@@ -16,6 +16,12 @@
       "@core/*": [
         "./src/core/*"
       ],
+      "@main": [
+        "./src/main/export.ts"
+      ],
+      "@main/*": [
+        "./src/main/*"
+      ],
       "@renderer/*": [
         "./src/renderer/src/*"
       ],

@@ -1,8 +1,10 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
-import { coreDatabase } from '@core/database-port'
 import { getModel } from '@core/llm/model'
 import { extractText } from '@core/message/fromLangchain'
+// 只依赖 main 的仓储层，不走 `@main`（门面）：门面会拉起 mount → ipc/*，
+// 而 ipc 又反过来 import core/export，绕回去就是循环依赖。
+import { getRepository } from '@main/database'
 
 /** 标题最长字数。中文 20 字在侧栏一行放得下 */
 const MAX_TITLE_LENGTH = 20
@@ -24,7 +26,7 @@ export async function getConversationTitle(
     // 先使用用户输入
     const fallback = userText.replace(/\s+/g, ' ').trim().slice(0, 20)
     if (fallback.length > 0) {
-      await coreDatabase().updateConversationTitle(conversationId, fallback)
+      await getRepository().updateConversationTitle(conversationId, fallback)
       emit({ type: 'title', conversationId, title: fallback })
     }
 
@@ -38,7 +40,7 @@ export async function getConversationTitle(
     const title = extractText(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
     if (title.length === 0) return
 
-    await coreDatabase().updateConversationTitle(conversationId, title)
+    await getRepository().updateConversationTitle(conversationId, title)
     emit({ type: 'title', conversationId, title })
   } catch {
     // 静默

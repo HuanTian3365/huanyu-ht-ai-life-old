@@ -5,7 +5,7 @@ import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
 import { disposeCore, initCore } from '../core/export'
-import { closeDatabase, getDatabase, getRepository, openDatabase } from './database'
+import { closeDatabase, getDatabase, openDatabase } from './database'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -56,7 +56,7 @@ app.whenReady().then(async () => {
   // TODO: 后期优化文件路径
   await openDatabase(join(app.getAppPath(), 'data', 'workSpace.db'))
   // 初始化 core
-  initCore({ database: getDatabase(), repository: getRepository() })
+  initCore({ database: getDatabase() })
 
   // 通过注册中心给ipc添加事件
   mount(ipcMain)

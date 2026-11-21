@@ -1,13 +1,7 @@
-/** 工作区ID */
-export type WorkspaceId = string
-
-/** 分组ID */
-export type GroupId = string
-
 /** 工作区：对话列表的第一层，侧栏上的一个区块。可命名、可排序，不绑磁盘目录 */
 export interface Workspace {
   /** 工作区标识，主键 */
-  id: WorkspaceId
+  id: string
   /** 显示名，用户可改名；前端优先按 id 查 i18n 字典，查不到回落此值 */
   title: string
   /** 工作区显示顺序，升序，0 起 */
@@ -20,9 +14,9 @@ export interface Workspace {
  */
 export interface Group {
   /** 分组标识，主键；默认分组固定为 '<workspaceId>:ungrouped' */
-  id: GroupId
+  id: string
   /** 所属工作区 */
-  workspaceId: WorkspaceId
+  workspaceId: string
   /** 显示名，默认取目录最后一段，可改；默认分组由 seed 显式写「未分组」 */
   title: string
   /** 目录绝对路径，已经过 fs.realpath 规范化；null 表示默认分组（虚拟分组） */
@@ -43,9 +37,9 @@ export interface Group {
 export interface Conversation {
   id: string
   /** 所属工作区；冗余字段，未分组对话（groupId 为 null）靠它定级 */
-  workspaceId: WorkspaceId
+  workspaceId: string
   /** 所属分组；null 表示未分组，显示在所属工作区的默认分组里 */
-  groupId: GroupId | null
+  groupId: string | null
   /** 标题，默认「新对话」 */
   title: string
   /** 组内手动排序，升序=显示顺序；新对话为负数（插到最前） */
