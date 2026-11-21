@@ -4,12 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
-import {
-  bindCoreDatabase,
-  closeCheckpointStore,
-  openCheckpointStore,
-  registerBuiltinTools
-} from '../core'
+import { disposeCore, initCore } from '../core/export'
 import { closeDatabase, getDatabase, getRepository, openDatabase } from './database'
 
 function createWindow(): void {
@@ -56,16 +51,13 @@ app.whenReady().then(async () => {
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
   // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
   // TODO: 后期优化文件路径
   await openDatabase(join(app.getAppPath(), 'data', 'workSpace.db'))
-  // core 不碰连接：只把「改对话标题」这一件事绑给它
-  bindCoreDatabase(getRepository())
-  // 会话状态：对话消息的唯一权威存储，连到上面那个库
-  openCheckpointStore(getDatabase())
+  // 初始化 core
+  initCore({ database: getDatabase(), repository: getRepository() })
 
-  // 注册内置工具
-  registerBuiltinTools()
   // 通过注册中心给ipc添加事件
   mount(ipcMain)
   // 创建窗口
@@ -85,7 +77,7 @@ app.on('window-all-closed', () => {
 
 // 退出事件
 app.on('will-quit', () => {
-  // 关闭数据库
+  // 先让 core 释放自己持有的引用，再关连接
+  disposeCore()
   closeDatabase()
-  closeCheckpointStore()
 })

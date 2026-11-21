@@ -1,5 +1,5 @@
 import { IPC } from '../../shared/ipc'
-import { listConversationMessages } from '../../core'
+import { listConversationMessages } from '../../core/export'
 import { getRepository } from '../database'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
