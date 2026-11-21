@@ -6,7 +6,8 @@
  * 数据库用 ':memory:'，不碰 data/ 下的真实库。
  */
 import assert from 'node:assert/strict'
-import { parseBlocks, parseBlocksFromText, toChatMessage } from '@core'
+import { parseBlocks, parseBlocksFromText } from '../message/blocks'
+import { toChatMessage } from '../message/projection'
 import { AIMessage, HumanMessage } from 'langchain'
 import type { ContentBlock } from '@shared/types/messages'
 

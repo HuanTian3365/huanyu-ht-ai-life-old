@@ -1,6 +1,6 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
-import { getRepository } from '@core/db'
+import { coreDatabase } from '@core/database-port'
 import { getModel } from '@core/llm/model'
 import { extractText } from '@core/message/fromLangchain'
 
@@ -8,31 +8,37 @@ import { extractText } from '@core/message/fromLangchain'
 const MAX_TITLE_LENGTH = 20
 
 /**
- * 用首轮问答生成对话标题。
- *
- * 调用方用 void 调它，不 await：标题生成要再调一次模型（1~3 秒），
- * 等它会让 sendMessage 晚返回，按钮多转几秒。
- *
- * 失败静默：标题是锦上添花，不能因为它影响对话本身。
+ * 生成对话标题
+ * 根据用户输入内容反推对话标题
  */
-export async function generateTitle(
+export async function getConversationTitle(
+  isFirstTurn: boolean,
   conversationId: string,
   userText: string,
-  assistantText: string,
   emit: (event: AgentEvent) => void
 ): Promise<void> {
+  // 非首次对话，不处理
+  if (!isFirstTurn) return
+  // 首次对话，尝试生成标题
   try {
+    // 先使用用户输入
+    const fallback = userText.replace(/\s+/g, ' ').trim().slice(0, 20)
+    if (fallback.length > 0) {
+      await coreDatabase().updateConversationTitle(conversationId, fallback)
+      emit({ type: 'title', conversationId, title: fallback })
+    }
+
+    // 尝试使用模型生成标题
     const model = await getModel()
     const res = await model.invoke([
-      new SystemMessage('用不超过 10 个字概括这段对话的主题，只输出标题本身，不要引号、不要句号'),
-      // 助手回复截断到 500 字：标题只需要主题，不需要全文
-      new HumanMessage(`用户：${userText}\n助手：${assistantText.slice(0, 500)}`)
+      new SystemMessage('请为这个对话起一个简短的标题'),
+      new HumanMessage(`用户：${userText}`)
     ])
 
     const title = extractText(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
     if (title.length === 0) return
 
-    await getRepository().updateConversationTitle(conversationId, title)
+    await coreDatabase().updateConversationTitle(conversationId, title)
     emit({ type: 'title', conversationId, title })
   } catch {
     // 静默

@@ -986,3 +986,420 @@ steps: 1
   }
 }
 
+==========
+time: 2026-11-20T17:18:11.601Z
+conversation: 07eaa625-57db-4101-b748-8e601bb0b8ca
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😊",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 82,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 82,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 92
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 41,
+    "output_tokens": 5,
+    "total_tokens": 46,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T17:28:22.642Z
+conversation: 9db6f468-149f-4600-acee-3d2f7cc6fdac
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😊\n\n有什么我可以帮你的吗？",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 24,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 82,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 82,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 106
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 41,
+    "output_tokens": 12,
+    "total_tokens": 53,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T17:28:50.566Z
+conversation: fc06490a-8023-42dc-b5c3-057f02d9053e
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！😊",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 10,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 82,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 82,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 92
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 41,
+    "output_tokens": 5,
+    "total_tokens": 46,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T17:31:00.394Z
+conversation: df14990f-b738-4c3b-9de9-4d129005fddf
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！有什么我可以帮你的吗？",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 20,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 82,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 82,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 102
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 41,
+    "output_tokens": 10,
+    "total_tokens": 51,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-20T17:31:01.856Z
+conversation: df14990f-b738-4c3b-9de9-4d129005fddf
+steps: 1
+--- step 1 ---
+{
+  "content": "你刚才说了一句“说一句你好”。",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 6,
+      "completion_tokens": 28,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 6,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 116,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 116,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 144
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 58,
+    "output_tokens": 14,
+    "total_tokens": 72,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 3
+    }
+  }
+}
+
+==========
+time: 2026-11-21T06:58:42.355Z
+conversation: 17e5c823-e29b-4142-ba4d-d983f2922dc8
+steps: 1
+--- step 1 ---
+{
+  "content": "你好！我是由Z.ai训练的GLM大语言模型，很高兴与你交流。\n\n我可以回答问题、提供信息或协助你完成各种语言任务。无论是学习、工作还是日常生活中的疑问，我都很乐意提供帮助。\n\n请问有什么我能为你做的吗？",
+  "tool_calls": [],
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 268,
+      "completion_tokens": 382,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 268,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.02,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 80,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 80,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 462
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 40,
+    "output_tokens": 191,
+    "total_tokens": 231,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 134
+    }
+  }
+}
+
+==========
+time: 2026-11-21T07:38:33.583Z
+conversation: ef404c87-80aa-4b7a-a78f-f936cbe62d51
+steps: 1
+--- step 1 ---
+{
+  "content": "Ciallo~! (◕‿◕)ノ\n\nWhat can I help you with today?",
+  "tool_calls": [],
+  "invalid_tool_calls": [],
+  "additional_kwargs": {
+    "reasoning_content": "User says \"Ciallo,\" an anime greeting. Respond in kind, brief."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 34,
+      "completion_tokens": 80,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 34,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 82,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 82,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17952535521795253552",
+        "shared_models": []
+      },
+      "total_tokens": 162
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 41,
+    "output_tokens": 40,
+    "total_tokens": 81,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 17
+    }
+  }
+}
+

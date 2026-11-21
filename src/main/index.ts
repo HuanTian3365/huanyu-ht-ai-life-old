@@ -5,12 +5,12 @@ import icon from '../../resources/icon.png?asset'
 import mount from './mount'
 import 'dotenv/config'
 import {
+  bindCoreDatabase,
   closeCheckpointStore,
-  closeDb,
   openCheckpointStore,
-  openDb,
   registerBuiltinTools
 } from '../core'
+import { closeDatabase, getDatabase, getRepository, openDatabase } from './database'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -58,9 +58,11 @@ app.whenReady().then(async () => {
   })
   // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
   // TODO: 后期优化文件路径
-  await openDb(join(app.getAppPath(), 'data', 'workSpace.db'))
+  await openDatabase(join(app.getAppPath(), 'data', 'workSpace.db'))
+  // core 不碰连接：只把「改对话标题」这一件事绑给它
+  bindCoreDatabase(getRepository())
   // 会话状态：对话消息的唯一权威存储，连到上面那个库
-  openCheckpointStore()
+  openCheckpointStore(getDatabase())
 
   // 注册内置工具
   registerBuiltinTools()
@@ -84,6 +86,6 @@ app.on('window-all-closed', () => {
 // 退出事件
 app.on('will-quit', () => {
   // 关闭数据库
-  closeDb()
+  closeDatabase()
   closeCheckpointStore()
 })

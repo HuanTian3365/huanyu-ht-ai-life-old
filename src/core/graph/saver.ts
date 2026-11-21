@@ -16,8 +16,7 @@ import type {
   PendingWrite
 } from '@langchain/langgraph-checkpoint'
 import type { Statement } from 'better-sqlite3'
-import { getDb } from '@core/db'
-import type { Db } from '@core/db/types'
+import type { Database } from './types'
 
 /**
  * LangGraph 的 checkpointer：对话状态的唯一权威存储。
@@ -29,7 +28,8 @@ import type { Db } from '@core/db/types'
  * 官方改了实现时要跟着对一遍——这里不是黑盒，是复制品。
  *
  * 它和业务表（`hy_workspace` / `hy_group` / `hy_conversation`）共用同一个
- * 数据库文件和同一个连接，由 `db/index.ts` 的 `openDb()` 打开。
+ * 数据库文件和同一个连接：连接由 main 打开（`main/database/index.ts` 的 `openDatabase()`），
+ * 再经 `openCheckpointStore(database)` 传进来——core 自己不开库。
  *
  * 表结构（与 LangGraph 的 checkpoint 格式绑定，不要随意改列）：
  * - `hy_checkpoints`：每个 super-step 一份完整 state 快照
@@ -78,23 +78,23 @@ function sortPendingWriteColumns(columns: WriteColumn[]): WriteColumn[] {
     .map(({ column }) => column)
 }
 
-export class SqliteSaver extends BaseCheckpointSaver {
-  private readonly db: Db
+class SqliteSaver extends BaseCheckpointSaver {
+  private readonly database: Database
   private ready = false
   private stmtWithoutId!: Statement
   private stmtWithId!: Statement
   private putStmt!: Statement
 
-  constructor(db: Db) {
+  constructor(database: Database) {
     super()
-    this.db = db
+    this.database = database
   }
 
   /** 建表 + 预编译查询。第一次用到时才执行（图可能整轮不落库） */
   private ensureSchema(): void {
     if (this.ready) return
 
-    this.db.exec(`
+    this.database.exec(`
 CREATE TABLE IF NOT EXISTS ${CHECKPOINTS} (
   thread_id TEXT NOT NULL,
   checkpoint_ns TEXT NOT NULL DEFAULT '',
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS ${CHECKPOINTS} (
   PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id)
 );`)
 
-    this.db.exec(`
+    this.database.exec(`
 CREATE TABLE IF NOT EXISTS ${WRITES} (
   thread_id TEXT NOT NULL,
   checkpoint_ns TEXT NOT NULL DEFAULT '',
@@ -120,9 +120,9 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
   PRIMARY KEY (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
 );`)
 
-    this.stmtWithoutId = this.db.prepare(this.buildSelect(false))
-    this.stmtWithId = this.db.prepare(this.buildSelect(true))
-    this.putStmt = this.db.prepare(
+    this.stmtWithoutId = this.database.prepare(this.buildSelect(false))
+    this.stmtWithId = this.database.prepare(this.buildSelect(true))
+    this.putStmt = this.database.prepare(
       `INSERT OR REPLACE INTO ${CHECKPOINTS}
        (thread_id, checkpoint_ns, checkpoint_id, parent_checkpoint_id, type, checkpoint, metadata)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -273,7 +273,7 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
     sql += '\nORDER BY checkpoint_id DESC'
     if (options?.limit) sql += ` LIMIT ${Number.parseInt(String(options.limit), 10)}`
 
-    const rows = this.db.prepare(sql).all(...args) as CheckpointRow[]
+    const rows = this.database.prepare(sql).all(...args) as CheckpointRow[]
     for (const row of rows) {
       yield this.rowToTuple(row)
     }
@@ -335,7 +335,7 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
     const conflict = writes.every(([channel]) => channel in WRITES_IDX_MAP)
       ? 'OR REPLACE'
       : 'OR IGNORE'
-    const stmt = this.db.prepare(
+    const stmt = this.database.prepare(
       `INSERT ${conflict} INTO ${WRITES}
        (thread_id, checkpoint_ns, checkpoint_id, task_id, task_path, idx, channel, type, value)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -357,7 +357,7 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
       })
     )
 
-    const tx = this.db.transaction((batch: unknown[][]) => {
+    const tx = this.database.transaction((batch: unknown[][]) => {
       for (const row of batch) stmt.run(...row)
     })
     tx(rows)
@@ -365,9 +365,9 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
 
   async deleteThread(threadId: string): Promise<void> {
     this.ensureSchema()
-    const tx = this.db.transaction(() => {
-      this.db.prepare(`DELETE FROM ${CHECKPOINTS} WHERE thread_id = ?`).run(threadId)
-      this.db.prepare(`DELETE FROM ${WRITES} WHERE thread_id = ?`).run(threadId)
+    const tx = this.database.transaction(() => {
+      this.database.prepare(`DELETE FROM ${CHECKPOINTS} WHERE thread_id = ?`).run(threadId)
+      this.database.prepare(`DELETE FROM ${WRITES} WHERE thread_id = ?`).run(threadId)
     })
     tx()
   }
@@ -378,7 +378,7 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
     threadId: string,
     parentCheckpointId: string
   ): Promise<void> {
-    const row = this.db
+    const row = this.database
       .prepare(
         `SELECT json_group_array(json_object('type', ps.type, 'value', CAST(ps.value AS TEXT))) as pending_sends
          FROM ${WRITES} as ps
@@ -402,10 +402,16 @@ CREATE TABLE IF NOT EXISTS ${WRITES} (
 
 let saver: SqliteSaver | null = null
 
-/** 打开 checkpointer（连到 openDb() 已经打开的那个库）。进程内只初始化一次 */
-export function openCheckpointStore(): SqliteSaver {
+/**
+ * 打开 checkpointer。
+ *
+ * 连接由 main 传进来（core 不开库、也不持有连接）：业务表和 checkpoint 表
+ * 共用同一个文件和同一个连接，所以必须接在已经打开的那一个实例上。
+ * 进程内只初始化一次。
+ */
+export function openCheckpointStore(database: Database): SqliteSaver {
   if (saver !== null) return saver
-  saver = new SqliteSaver(getDb())
+  saver = new SqliteSaver(database)
   return saver
 }
 
@@ -416,7 +422,7 @@ export function getCheckpointStore(): SqliteSaver {
   return saver
 }
 
-/** 只置空引用：连接的关闭归 closeDb()，这里不能重复 close */
+/** 只置空引用：连接的关闭归 closeDatabase()，这里不能重复 close */
 export function closeCheckpointStore(): void {
   saver = null
 }

@@ -138,21 +138,3 @@ export interface MessageView {
   /** 创建时间，Unix 毫秒；langchain 消息不带时间，目前恒为 0 */
   createdAt: number
 }
-
-/**
- * 追加一条消息时的输入。
- *
- * 只给旧的 `hy_message` 存储接口用（目前只剩 seed / 测试脚本在用）；
- * 正常对话不走这里——消息由 LangGraph 的 checkpointer 落盘。
- */
-export interface NewMessageInput {
-  /** 不传则由存储层生成 */
-  id?: string
-  role: MessageRole
-  content: ContentBlock[]
-  /** 默认 'done' */
-  status?: MessageStatus
-  /** 仅 role='tool' */
-  toolCallId?: string | null
-  metadata?: MessageMetadata | null
-}

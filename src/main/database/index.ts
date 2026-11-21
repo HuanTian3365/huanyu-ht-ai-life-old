@@ -2,14 +2,14 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import migrate from './init/migrate'
 import { createSqliteRepository } from './service/impl/sqlite'
-import type { DbRepository } from './service/types'
-import type { Db } from './types'
+import type { DatabaseRepository } from './service/types'
+import type { Database } from './types'
 
 /** 数据库实例 */
-let db: Db | null = null
+let database: Database | null = null
 
 /** 存储层实例 */
-let store: DbRepository | null = null
+let store: DatabaseRepository | null = null
 
 /**
  * 打开数据库并确保结构就绪。
@@ -22,12 +22,12 @@ let store: DbRepository | null = null
  * 只能按 Electron 的 ABI 编译，纯 Node 下加载会直接崩；core 的其余部分
  * （纯函数、`pnpm test`）要能脱离 Electron 单独跑。
  */
-export async function openDb(dbPath: string): Promise<Db> {
-  if (db !== null) return db
+export async function openDatabase(databasePath: string): Promise<Database> {
+  if (database !== null) return database
 
-  mkdirSync(dirname(dbPath), { recursive: true })
+  mkdirSync(dirname(databasePath), { recursive: true })
   const { default: BetterSqlite3 } = await import('better-sqlite3')
-  const instance = new BetterSqlite3(dbPath)
+  const instance = new BetterSqlite3(databasePath)
 
   // WAL：读写不互斥，主进程流式写入时不挡渲染层查询
   instance.pragma('journal_mode = WAL')
@@ -36,30 +36,30 @@ export async function openDb(dbPath: string): Promise<Db> {
 
   migrate(instance)
 
-  db = instance
+  database = instance
   store = createSqliteRepository(instance)
-  return db
+  return database
 }
 
 /**
  * 取连接。
  * 给需要自己写 SQL 的地方用（目前只有 checkpointer：它的表由 LangGraph 自己建）。
  */
-export function getDb(): Db {
-  if (db === null) throw new Error('数据库尚未初始化：请先在 main 中调用 openDb()')
-  return db
+export function getDatabase(): Database {
+  if (database === null) throw new Error('数据库尚未初始化：请先在 main 中调用 openDatabase()')
+  return database
 }
 
 /** 关闭数据库 */
-export function closeDb(): void {
-  if (db === null) return
-  db.close()
-  db = null
+export function closeDatabase(): void {
+  if (database === null) return
+  database.close()
+  database = null
   store = null
 }
 
 /** 获取数据库操作实例 */
-export function getRepository(): DbRepository {
-  if (store === null) throw new Error('数据库尚未初始化：请先在 main 中调用 openDb()')
+export function getRepository(): DatabaseRepository {
+  if (store === null) throw new Error('数据库尚未初始化：请先在 main 中调用 openDatabase()')
   return store
 }

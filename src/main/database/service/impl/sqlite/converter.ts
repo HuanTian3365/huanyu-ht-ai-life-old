@@ -1,6 +1,4 @@
-import type { Conversation, Group, Workspace } from '@shared/types/db'
-import type { MessageView, MessageMetadata } from '@shared/types/messages'
-import { parseBlocksFromText } from '@core/message/blocks'
+import type { Conversation, Group, Workspace } from '@shared/types/conversationList'
 
 /** 数据库行是 unknown 系类型，统一别名后逐字段断言 */
 export type Row = Record<string, unknown>
@@ -39,22 +37,5 @@ export function toConversation(row: Row): Conversation {
     sortIndex: row.sort_index as number,
     createdAt: row.created_at as number,
     updatedAt: row.updated_at as number
-  }
-}
-
-/** 转换行数据为 MessageView。content 是 JSON 文本，交给 parseBlocksFromText 解码 */
-export function toMessage(row: Row): MessageView {
-  return {
-    id: row.id as string,
-    conversationId: row.conversation_id as string,
-    seq: row.seq as number,
-    role: row.role as MessageView['role'],
-    content: parseBlocksFromText(row.content as string),
-    status: row.status as MessageView['status'],
-    toolCallId: (row.tool_call_id ?? null) as string | null,
-    metadata: (row.metadata
-      ? (JSON.parse(row.metadata as string) as MessageMetadata)
-      : null) as MessageMetadata | null,
-    createdAt: row.created_at as number
   }
 }

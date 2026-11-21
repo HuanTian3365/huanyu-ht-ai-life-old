@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
-import type { Conversation, Group, Workspace } from '../../shared/types/db'
+import type { Conversation, Group, Workspace } from '../../shared/types/conversationList'
 import type { MessageView } from '../../shared/types/messages'
 
 /**

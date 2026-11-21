@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { Conversation, Group, Workspace } from '@shared/types/db'
+import type { Conversation, Group, Workspace } from '@shared/types/conversationList'
 import { agentApi, dialogApi, conversationApi } from '@renderer/lib/ipc'
 import { useNavigate } from 'react-router'
 

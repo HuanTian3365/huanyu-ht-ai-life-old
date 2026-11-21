@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
 import type { AIMessageChunk, BaseMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
-import { getRepository } from '@core/db'
 import { extractReasoningDelta, extractText } from '@core/message/fromLangchain'
 import { toChatMessage } from '@core/message/projection'
 import { getChatGraph, newAssistantId, toRunnableConfig } from '@core/graph/chat'
 import type { TurnConfig } from '@core/graph/chat'
-import { generateTitle } from './title'
+
 import { appendAgentLog } from '@core/log'
+import { getConversationTitle } from './title'
 
 /**
  * 一轮对话：把用户消息喂进对话图，把图吐出来的流翻译成界面事件。
@@ -35,7 +35,6 @@ export async function sendMessage(
   // 0. 先看现有状态：决定是不是首轮，顺便拿到历史长度用来算 seq
   const before = await graph.getState(config)
   const history = (before.values?.messages ?? []) as BaseMessage[]
-  const isFirstTurn = history.length === 0
 
   // 1. 用户消息：作为本轮输入交给图，reducer 会把它追加进 state
   const userMessage = new HumanMessage({ content: text, id: randomUUID() })
@@ -45,14 +44,12 @@ export async function sendMessage(
     message: toChatMessage(userMessage, { conversationId, seq: history.length + 1 })
   })
 
-  // 2. 首轮：截断标题先顶上，模型跑完再异步覆盖
-  if (isFirstTurn) {
-    const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
-    if (fallback.length > 0) {
-      await getRepository().updateConversationTitle(conversationId, fallback)
-      emit({ type: 'title', conversationId, title: fallback })
-    }
-  }
+  /** ====================  新的  ==================== */
+
+  // 初始化标题
+  getConversationTitle(history.length === 0, conversationId, text, emit)
+
+  /** ====================  旧的  ==================== */
 
   const assistantSeq = history.length + 2
   let reply = ''
@@ -143,15 +140,12 @@ export async function sendMessage(
     logSteps.push({
       content: finalMessage.content,
       tool_calls: (finalMessage as AIMessage).tool_calls ?? [],
+      // 解析失败的工具调用会落在这里，排查「模型说要调工具但没调」靠它
+      invalid_tool_calls: (finalMessage as AIMessage).invalid_tool_calls ?? [],
+      additional_kwargs: finalMessage.additional_kwargs ?? {},
       response_metadata: finalMessage.response_metadata ?? {},
       usage_metadata: (finalMessage as AIMessage).usage_metadata ?? null
     })
-
-    // 首轮结束：再调一次模型生成真标题，不 await（标题是锦上添花，不能拖慢发送）
-    const assistantText = extractText(finalMessage.content)
-    if (isFirstTurn && assistantText !== '') {
-      void generateTitle(conversationId, text, assistantText, emit)
-    }
   } catch (err) {
     logError = err instanceof Error ? err.message : String(err)
     if (isAborted()) {
