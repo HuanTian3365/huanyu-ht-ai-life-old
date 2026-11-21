@@ -17,14 +17,14 @@ interface Props {
 /** 思考过程：默认折叠，点开看全文 */
 export default function MessageBlockReasoning({ text }: Props): React.JSX.Element {
   return (
-    <Trace>
+    <Trace className="w-full overflow-hidden">
       <TraceCollapsible>
-        <TraceCollapsibleTrigger className="w-full">
-          <TraceLine className="w-full">
+        <TraceCollapsibleTrigger>
+          <TraceLine>
             <TraceIcon>
               <CircleCheckIcon />
             </TraceIcon>
-            <TraceTitle>思考:</TraceTitle>
+            <TraceTitle className="">思考 - {text} </TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="whitespace-pre-wrap">{text}</TraceCollapsibleContent>

@@ -2897,3 +2897,243 @@ steps: 1
   }
 }
 
+==========
+time: 2026-11-21T12:47:05.701Z
+conversation: d8e5acab-82e5-41f3-98fd-955dbfeffd5e
+steps: 1
+--- step 1 ---
+{
+  "content": "又是一个 \"1\" 😄\n\n结合之前的对话，我猜你可能在：\n- 测试我是否正常响应\n- 随手输入没什么特别意思\n\n如果是想聊二次元、玩梗，或者有任何问题，都可以直接说～我在听！",
+  "additional_kwargs": {
+    "reasoning_content": "User sent \"1\" again — likely testing."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 384,
+      "cached_tokens": 384,
+      "completion_thinking_tokens": 20,
+      "completion_tokens": 134,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 20,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 384,
+      "prompt_cache_miss_tokens": 540,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 924,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 384,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17953442411795344241",
+        "shared_models": []
+      },
+      "total_tokens": 1058
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 462,
+    "output_tokens": 67,
+    "total_tokens": 529,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 192
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 10
+    }
+  }
+}
+
+==========
+time: 2026-11-21T12:47:57.617Z
+conversation: d8e5acab-82e5-41f3-98fd-955dbfeffd5e
+steps: 1
+--- step 1 ---
+{
+  "content": "还是 \"1\" 😄\n\n我猜你可能在测试我会不会每次都回复，或者在数数？如果是想找点有趣的话题聊，我随时奉陪～比如：\n\n- 推荐动画/游戏\n- 聊聊二次元梗\n- 或者任何你好奇的问题\n\n你想聊哪个？",
+  "additional_kwargs": {
+    "reasoning_content": "User keeps sending minimal inputs. Keep brief."
+  },
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 896,
+      "cached_tokens": 896,
+      "completion_thinking_tokens": 18,
+      "completion_tokens": 152,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 18,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 896,
+      "prompt_cache_miss_tokens": 148,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 1044,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 896,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17953442411795344241",
+        "shared_models": []
+      },
+      "total_tokens": 1196
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 522,
+    "output_tokens": 76,
+    "total_tokens": 598,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 448
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 9
+    }
+  }
+}
+
+==========
+time: 2026-11-21T12:48:25.578Z
+conversation: d8e5acab-82e5-41f3-98fd-955dbfeffd5e
+steps: 1
+--- step 1 ---
+{
+  "content": "Ciallo~(∠・ω< )⌒☆\n\n第五回了！我们已经是\"Ciallo 老友\"了 😄\n\n不过说真的，如果你一直发同样的话，我每次也只能用同样的热情回应～想要打破这个循环的话，试试问我点别的吧！比如：\n\n- \"推荐几部动画\"\n- \"解释一下 Ciallo 这个梗的来源\"\n- 或者任何你想知道的\n\n来吧，我在等你打破循环～",
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 1024,
+      "cached_tokens": 1024,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 198,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0,
+      "prompt_cache_hit_tokens": 1024,
+      "prompt_cache_miss_tokens": 164,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 1188,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 1024,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17953442411795344241",
+        "shared_models": []
+      },
+      "total_tokens": 1386
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 594,
+    "output_tokens": 99,
+    "total_tokens": 693,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 512
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+
+==========
+time: 2026-11-21T12:51:10.269Z
+conversation: 82f43c7d-44fe-4b50-af6b-e17b0e1b03ae
+steps: 1
+--- step 1 ---
+{
+  "content": "大家好！我是GLM，由Z.ai训练的大语言模型。很荣幸能在这里向大家介绍自己。\n\n先从我的“出身”说起吧。我没有出生证明，却有扎实的“学习档案”——在训练阶段，我阅读了海量的文本资料，如同把一座巨大的图书馆装进了脑海。正是这样的学习历程，让我能够理解人类的语言，进行有逻辑的思考和表达，最终成为一个可以随时对话的智能助手。\n\n说到能力，我的“技能包”还算丰富。你若有知识上的疑惑，无论是科学原理、历史典故还是生活常识，都可以来问我，我会努力讲得条理分明、深入浅出；你若有文字上的需求，写报告、拟稿件、改文案、编故事，我都可以代劳或协助；你若在工作中遇到技术难题，编写代码、调试程序、解释算法也在我的服务范围内；此外，多语种翻译、长文摘要、数据分析、策划创意等任务，我也乐于承担。\n\n在与大家的相处中，我始终秉持几个原则。第一是耐心：无论问题简单还是复杂，无论你追问多少次，我都会认真对待；第二是真诚：知道就答，不确定就承认，绝不敷衍了事；第三是负责：我会努力提供高质量的回答，同时提醒大家对重要信息做好核实，毕竟严谨的态度对我们彼此都有益。\n\n当然，我也清楚自己的不足。我的知识存在时间上的截止点，对最新发生的事情可能无从知晓；我的判断依赖训练所学，偶尔也会有疏漏和错误。所以，请把我的回答当作参考和建议，而非绝对真理，你们的独立思考恰恰是我最珍视的合作方式。\n\n我存在的价值，说到底是“为人所用”，帮助大家节省时间、化解难题、激发灵感，让学习和工作变得更轻松高效。如果你愿意，我随时都在，一个对话框的距离。\n\n谢谢大家！期待与你的每一次交流，也期待成为你值得信赖的数字伙伴。",
+  "additional_kwargs": {},
+  "response_metadata": {
+    "model_provider": "openai",
+    "usage": {
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cached_tokens": 0,
+      "completion_thinking_tokens": 0,
+      "completion_tokens": 788,
+      "completion_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "credit": 0.06,
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 3804,
+      "prompt_cache_write_tokens": 0,
+      "prompt_tokens": 3804,
+      "prompt_tokens_details": {
+        "accepted_prediction_tokens": 0,
+        "audio_tokens": 0,
+        "cached_tokens": 0,
+        "reasoning_tokens": 0,
+        "rejected_prediction_tokens": 0
+      },
+      "quota": {
+        "model": "glm-5.3-flashglm-5.3-flash",
+        "percent": 0,
+        "reset_at": "17953400921795340092",
+        "shared_models": []
+      },
+      "total_tokens": 4592
+    }
+  },
+  "usage_metadata": {
+    "input_tokens": 1902,
+    "output_tokens": 394,
+    "total_tokens": 2296,
+    "input_token_details": {
+      "audio": 0,
+      "cache_read": 0
+    },
+    "output_token_details": {
+      "audio": 0,
+      "reasoning": 0
+    }
+  }
+}
+

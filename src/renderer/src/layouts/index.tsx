@@ -6,7 +6,7 @@ export default function RootLayout(): React.JSX.Element {
   return (
     <SidebarProvider>
       <Sidebar />
-      <SidebarInset>
+      <SidebarInset className="overflow-hidden">
         <div className="w-full h-screen">
           <Outlet />
         </div>

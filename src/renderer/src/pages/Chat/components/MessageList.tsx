@@ -32,7 +32,7 @@ export default function MessageList({
   onAbort
 }: Props): React.JSX.Element {
   return (
-    <MessageScrollerProvider>
+    <MessageScrollerProvider autoScroll>
       <MessageScroller>
         <MessageScrollerViewport
           style={{ maskImage: 'none', WebkitMaskImage: 'none', scrollbarWidth: 'auto' }}
@@ -49,7 +49,7 @@ export default function MessageList({
             '[&::-webkit-scrollbar-thumb:hover]:bg-foreground/35'
           ].join(' ')}
         >
-          <MessageScrollerContent className="px-10 gap-0">
+          <MessageScrollerContent className="px-10">
             {/* 状态区 */}
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">加载中…</div>
@@ -69,9 +69,10 @@ export default function MessageList({
                 })}
               >
                 <MessageItem message={m} />
+                {/* 回复状态,最后一条消息显示 */}
+                {isReplying && messages.length - 1 === i && <MessageLoading />}
               </MessageScrollerItem>
             ))}
-            {isReplying && <MessageLoading></MessageLoading>}
             {/* 输入区 */}
             <div className="sticky bottom-0 z-10 right-0 -mx-10 mt-auto bg-background px-10 pb-5">
               <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)] data-[direction=end]:right-0" />
