@@ -11,9 +11,9 @@ export async function getModel(): Promise<BaseChatModel> {
   const baseUrl = process.env.API_URL
   const modelId = process.env.API_MODEL
 
-  if (!apiKey) throw new Error('缺少 API_KEY：请在项目根目录 .env 中配置')
-  if (!baseUrl) throw new Error('缺少 API_URL：请在项目根目录 .env 中配置')
-  if (!modelId) throw new Error('缺少 API_MODEL：请在项目根目录 .env 中配置')
+  if (!apiKey) throw new Error('缺少 API_KEY：请在 ~/.huanyu/config.json 中配置')
+  if (!baseUrl) throw new Error('缺少 API_URL：请在 ~/.huanyu/config.json 中配置')
+  if (!modelId) throw new Error('缺少 API_MODEL：请在 ~/.huanyu/config.json 中配置')
 
   model = await initChatModel(modelId, {
     modelProvider: 'openai',

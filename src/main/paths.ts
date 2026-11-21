@@ -24,7 +24,7 @@ export const paths = {
   /** 调试日志目录（core 的 log/log.txt） */
   logs: join(HUANYU_HOME, 'logs'),
   /** 数据库文件 */
-  db: join(HUANYU_HOME, 'data', 'workSpace.db')
+  db: join(HUANYU_HOME, 'data', 'memory.db')
 }
 
 /** 建好运行时要用的目录。已存在就跳过，重复调用无副作用 */

@@ -11,5 +11,8 @@
   },
   "files.autoSave": "off",
   "js/ts.tsdk.path": "node_modules/typescript/lib",
-  "js/ts.tsdk.promptToUseWorkspaceVersion": true
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+  "cSpell.words": [
+    "HUANYU"
+  ]
 }

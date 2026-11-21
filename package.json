@@ -37,7 +37,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
-    "dotenv": "^18.0.10",
     "langchain": "^1.6.5",
     "lucide-react": "^1.71.0",
     "react-markdown": "^10.1.0",
