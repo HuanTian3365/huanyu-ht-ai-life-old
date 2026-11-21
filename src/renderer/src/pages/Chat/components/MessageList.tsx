@@ -11,11 +11,14 @@ import type { MessageView } from '@shared/types/messages'
 import clsx from 'clsx'
 import Composer from './Composer'
 import MessageItem from './MessageItem'
+import MessageLoading from './MessageLoading'
 
 interface Props {
   messages: MessageView[]
   isLoading: boolean
   isSending: boolean
+  /** 本轮是否真的在回复中（不含发送的瞬间），加载提示只看它 */
+  isReplying: boolean
   error: string | null
   onSend: (text: string) => Promise<boolean>
   onAbort: () => Promise<void>
@@ -24,7 +27,7 @@ export default function MessageList({
   messages,
   isLoading,
   isSending,
-  error,
+  isReplying,
   onSend,
   onAbort
 }: Props): React.JSX.Element {
@@ -46,7 +49,7 @@ export default function MessageList({
             '[&::-webkit-scrollbar-thumb:hover]:bg-foreground/35'
           ].join(' ')}
         >
-          <MessageScrollerContent className="px-10">
+          <MessageScrollerContent className="px-10 gap-0">
             {/* 状态区 */}
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">加载中…</div>
@@ -62,22 +65,16 @@ export default function MessageList({
                 messageId={m.id}
                 className={clsx({
                   'mt-5': i === 0,
-                  'mb-5': i === messages.length - 1
+                  'mb-5': i === messages.length - 1 && !isReplying
                 })}
               >
                 <MessageItem message={m} />
               </MessageScrollerItem>
             ))}
-
+            {isReplying && <MessageLoading></MessageLoading>}
             {/* 输入区 */}
-            <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
-              <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
-              <div className="sticky bottom-0 z-10 -mx-10 mt-auto bg-background px-10 pb-5">
-                {error !== null && (
-                  <div className="pb-2 text-center text-sm text-red-600">{error}</div>
-                )}
-                <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)]" />
-              </div>
+            <div className="sticky bottom-0 z-10 right-0 -mx-10 mt-auto bg-background px-10 pb-5">
+              <MessageScrollerButton className="data-[direction=end]:bottom-[calc(100%+0.75rem)] data-[direction=end]:right-0" />
               <Composer
                 isSending={isSending}
                 onSend={onSend}

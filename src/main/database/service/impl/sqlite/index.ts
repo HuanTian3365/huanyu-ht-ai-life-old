@@ -102,6 +102,12 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
       database
         .prepare('UPDATE hy_conversation SET title = ?, updated_at = ? WHERE id = ?')
         .run(title, Date.now(), id)
+    },
+
+    async getConversation(id: string) {
+      const row = database.prepare('SELECT * FROM hy_conversation WHERE id = ?').get(id) as
+        Row | undefined
+      return row === undefined ? null : toConversation(row)
     }
   }
 }

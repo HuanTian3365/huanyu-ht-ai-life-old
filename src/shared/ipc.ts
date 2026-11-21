@@ -33,6 +33,7 @@ export const IPC = {
   conversation: {
     list: 'conversation:list',
     create: 'conversation:create',
+    info: 'conversation:info',
     message: {
       /** 只读：消息由 LangGraph 的 checkpoint 持有，没有「追加」通道 */
       list: 'conversation:message:list'

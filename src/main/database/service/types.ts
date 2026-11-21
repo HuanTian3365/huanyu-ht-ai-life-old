@@ -19,4 +19,6 @@ export interface DatabaseRepository {
   createConversation(groupId: string | null): Promise<Conversation>
   /** 更新对话标题 */
   updateConversationTitle(id: string, title: string): Promise<void>
+  /** 获取对话信息 */
+  getConversation(id: string): Promise<Conversation | null>
 }

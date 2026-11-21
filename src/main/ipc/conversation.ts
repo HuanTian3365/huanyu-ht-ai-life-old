@@ -32,4 +32,7 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
   ipcMain.handle(IPC.conversation.message.list, (_event, conversationId: string) =>
     getHistoryMessage(conversationId)
   )
+  ipcMain.handle(IPC.conversation.info, (_event, conversationId: string) =>
+    getRepository().getConversation(conversationId)
+  )
 }

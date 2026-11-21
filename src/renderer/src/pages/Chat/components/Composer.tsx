@@ -114,6 +114,7 @@ export default function Composer({
             disabled={text.length === 0 && !isSending}
             onClick={() => void handleAction()}
             type="submit"
+            size="icon"
             variant="default"
             className="ml-auto rounded-full"
           >

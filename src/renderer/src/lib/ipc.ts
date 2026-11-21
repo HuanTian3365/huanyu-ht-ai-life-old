@@ -16,7 +16,8 @@ export const conversationApi = {
   setGroupExpand: (id: string, open: boolean) => window.api.group.expand(id, open),
   listConversations: () => window.api.conversation.list(),
   createConversation: (groupId: string | null) => window.api.conversation.create(groupId),
-  listMessages: (conversationId: string) => window.api.conversation.message.list(conversationId)
+  listMessages: (conversationId: string) => window.api.conversation.message.list(conversationId),
+  getConversation: (id: string) => window.api.conversation.info(id)
 }
 
 export const dialogApi = {

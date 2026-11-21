@@ -22,6 +22,8 @@ const conversationApi = {
     list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.conversation.list),
     create: (groupId: string | null): Promise<Conversation> =>
       ipcRenderer.invoke(IPC.conversation.create, groupId),
+    info: (id: string): Promise<Conversation | null> =>
+      ipcRenderer.invoke(IPC.conversation.info, id),
     message: {
       /** 只读：消息存在 LangGraph 的 checkpoint 里，由 core 写入 */
       list: (conversationId: string): Promise<MessageView[]> =>

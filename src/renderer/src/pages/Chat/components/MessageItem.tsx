@@ -22,11 +22,15 @@ export default function MessageItem({ message }: Props): React.JSX.Element {
   return (
     <Message align={isUser ? 'end' : 'start'}>
       <MessageContent>
-        <Bubble align={isUser ? 'end' : 'start'} variant={isUser ? 'muted' : 'outline'}>
-          <BubbleContent>
-            <MessageBlocks blocks={message.content} role={message.role} />
-          </BubbleContent>
-        </Bubble>
+        {isUser ? (
+          <Bubble align="end" variant="muted">
+            <BubbleContent>
+              <MessageBlocks blocks={message.content} role={message.role} />
+            </BubbleContent>
+          </Bubble>
+        ) : (
+          <MessageBlocks blocks={message.content} role={message.role} />
+        )}
       </MessageContent>
     </Message>
   )

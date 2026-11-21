@@ -7,12 +7,16 @@ import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 const PENDING_ID = 'pending'
 
 export interface UseChatResult {
+  /** 当前对话的标题 */
+  title: string
   /** 当前对话的消息，按顺序排好 */
   messages: MessageView[]
   /** 第一次加载、或者刚切换对话时为 true */
   isLoading: boolean
   /** 发生状态 true:发送中 false:等待输入 */
   isSending: boolean
+  /** 回复状态:assistant-start开始,assistant-end结束 */
+  isReplying: boolean
   /** 错误信息 */
   error: string | null
   /** 发一条消息。回复不从这里返回，而是通过事件一条条推过来 */
@@ -23,10 +27,11 @@ export interface UseChatResult {
 
 /** 一个对话的全部状态：消息列表、发送中、错误、发送、停止 */
 export function useChat(conversationId: string | null): UseChatResult {
-  // 消息列表|加载状态|发送中|错误
+  const [title, setTitle] = useState('')
   const [messages, setMessages] = useState<MessageView[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSending, setIsSending] = useState(false)
+  const [isReplying, setIsReplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   /** 当前对话,异步操作后判断用户是否切对话 */
@@ -43,8 +48,8 @@ export function useChat(conversationId: string | null): UseChatResult {
     // 加载历史消息记录
     async function load(): Promise<void> {
       setMessages([])
-      // 切换对话时把发送状态清掉,上一个对话可能还在生成，但它结束时不会去动新对话的状态，所以这里要手动清
       setIsSending(false)
+      setIsReplying(false)
 
       if (conversationId == null) {
         setIsLoading(false)
@@ -63,6 +68,8 @@ export function useChat(conversationId: string | null): UseChatResult {
         setMessages(snap === null ? res : applySnapshot(res, snap))
         // 后端还在跑 → 按钮显示「停止」而不是「发送」
         setIsSending(snap !== null)
+        // 有快照说明这一轮还没结束，加载提示照旧挂着
+        setIsReplying(snap !== null)
         setError(null)
       } catch (err) {
         if (cancelled) return
@@ -71,6 +78,14 @@ export function useChat(conversationId: string | null): UseChatResult {
         if (!cancelled) setIsLoading(false)
       }
     }
+
+    async function loadTitle(): Promise<void> {
+      if (conversationId == null) return
+      const res = await conversationApi.getConversation(conversationId)
+      if (res == null) return
+      setTitle(res.title)
+    }
+    void loadTitle()
     void load()
     return () => {
       cancelled = true
@@ -83,7 +98,19 @@ export function useChat(conversationId: string | null): UseChatResult {
       // 别的对话发来的事件直接忽略（另一个对话可能还在生成）
       if (event.conversationId !== conversationId) return
       setMessages((prev) => applyAgentEvent(prev, event))
-      if (event.type === 'assistant-end') setIsSending(false)
+      switch (event.type) {
+        // user-message 说明 main 已经受理了这条，之后才轮到她在回，加载提示从这时开始挂
+        case 'user-message':
+        case 'assistant-start':
+          setIsReplying(true)
+          break
+        case 'assistant-end':
+          setIsSending(false)
+          setIsReplying(false)
+          break
+        default:
+          break
+      }
     })
 
     // 返回的函数会在组件卸载时调用，用来取消订阅
@@ -112,7 +139,11 @@ export function useChat(conversationId: string | null): UseChatResult {
       return false
     } finally {
       // 用户已经切走了，别去改新对话的状态
-      if (currentIdRef.current === targetId) setIsSending(false)
+      if (currentIdRef.current === targetId) {
+        setIsSending(false)
+        // 兜底：这一轮无论怎么结束（正常、报错、中断），await 一返回就说明没人再往外推东西了
+        setIsReplying(false)
+      }
     }
   }
 
@@ -122,10 +153,13 @@ export function useChat(conversationId: string | null): UseChatResult {
     await agentApi.abort(conversationId)
     // 这里不关发送状态，等真正停下来再关（见 send 的 finally）
   }
+
   return {
+    title,
     messages,
     isLoading,
     isSending,
+    isReplying,
     error,
     send,
     abort

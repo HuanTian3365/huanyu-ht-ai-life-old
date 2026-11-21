@@ -27,7 +27,7 @@ export default function MessageBlocks({ blocks, role }: Props): React.JSX.Elemen
 
   return (
     blocks && (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 ">
         {blocks.map((block, index) => (
           <Fragment key={index}>{renderBlock(block)}</Fragment>
         ))}
