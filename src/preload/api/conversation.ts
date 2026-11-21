@@ -1,8 +1,8 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { Conversation, Group, Workspace } from '@shared/types/conversationDefinition'
-import type { MessageView } from '@shared/types/messages'
 import type { CreateGroupInput } from '@shared/types/conversationRealize'
+import { TurnMessage } from '@shared/types/newMessages'
 
 /**
  * 会话域的三个子域，对应列表三层：工作区 → 分组 → 对话。
@@ -32,7 +32,7 @@ const conversationApi = {
   },
   /** ====================  消息  ==================== */
   message: {
-    list: (conversationId: string): Promise<MessageView[]> =>
+    list: (conversationId: string): Promise<TurnMessage[]> =>
       ipcRenderer.invoke(IPC.message.list, conversationId)
   }
 }

@@ -1,7 +1,5 @@
 import type { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages'
-import type { MessageView } from '@shared/types/messages'
 import { getChatGraph } from '@core/graph/chat'
-import { toChatMessages } from '@core/utils/mappingMessage'
 import { debugContentRewrite } from '@main/utils/debug'
 import type { ContentBlock, TurnMessage } from '@shared/types/newMessages'
 import { parseContent, parseReasoning } from './parseStream'
@@ -15,13 +13,11 @@ type ToolBlock = Extract<ContentBlock, { type: 'tool' }>
  * 消息只存在 checkpoint 里，所以这里是「取图状态 → 投影成界面要的形状」。
  * 想读任意一步的历史（分叉 / 重新生成），用 `graph.getStateHistory()` 取某个快照再投影。
  */
-export async function getHistoryMessage(conversationId: string): Promise<MessageView[]> {
+export async function getHistoryMessage(conversationId: string): Promise<TurnMessage[]> {
   const graph = getChatGraph()
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
   const messages = (snapshot.values?.messages ?? []) as BaseMessage[]
-  // TODO(投影): 轮结构还没接到渲染层，出口暂时仍是旧的消息列表；这里先把投影结果写到 log/debug.txt
-  parseLangChainMessage(messages)
-  return toChatMessages(messages)
+  return parseLangChainMessage(messages)
 }
 
 /**
@@ -152,6 +148,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
         user: null,
         items: [],
         status: 'done',
+        // TODO:累加用量
         usage: {
           inputTokens: 0,
           outputTokens: 0,
@@ -159,7 +156,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           cacheWriteTokens: 0,
           totalTokens: 0
         },
-        // TODO(时间): checkpoint 里没有时间戳，先占位；要真数据就得给消息打 createdAt
+        // TODO: checkpoint 里没有时间戳，先占位；要真数据就得给消息打 createdAt
         startTime: 0,
         endTime: 0
       })

@@ -90,7 +90,8 @@ export function useChat(conversationId: string | null): UseChatResult {
 
       try {
         const [res, snap, queued] = await Promise.all([
-          conversationApi.listMessages(conversationId),
+          // 备份文件：主链路已切到 TurnMessage，这里强转回旧形状，只为让这份备份能编译
+          conversationApi.listMessages(conversationId) as unknown as Promise<MessageView[]>,
           agentApi.snapshot(conversationId),
           agentApi.queue(conversationId)
         ])
