@@ -2,11 +2,11 @@ import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
 import path, { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import mount from './mount'
+import mount from './ipc'
 import { disposeCore, initCore } from '../core/export'
 import { closeDatabase, getDatabase, openDatabase } from './database'
-import { ensureDirs, paths } from './paths'
-import { loadConfig } from './config'
+import { initConfig } from './config'
+import { ensureDirs, paths } from './config/paths'
 
 function createWindow(): void {
   const displays = screen.getAllDisplays()
@@ -55,8 +55,8 @@ app.whenReady().then(async () => {
 
   // 准备用户数据目录（~/.huanyu，开发时 ~/.huanyu-dev），见 paths.ts
   await ensureDirs()
-  // 模型接入参数：从 ~/.huanyu/config.json 读，见 config.ts
-  await loadConfig()
+  // 加载配置：模型接入参数在 ~/.huanyu/config.json，见 config/file/config.ts
+  await initConfig()
   // 初始化数据库：业务表和 LangGraph 的 checkpoint 表共用同一个文件、同一个连接
   await openDatabase(paths.db)
   // 初始化 core：日志目录由这里注入，core 自己不碰 Electron

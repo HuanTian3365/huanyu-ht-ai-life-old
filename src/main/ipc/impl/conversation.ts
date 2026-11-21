@@ -1,6 +1,6 @@
-import { IPC } from '../../shared/ipc'
-import { getHistoryMessage } from '../../core/export'
-import { getRepository } from '../database'
+import { IPC } from '../../../shared/ipc'
+import { getHistoryMessage } from '../../../core/export'
+import { getRepository } from '../../database'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
   ipcMain.handle(IPC.workspace.list, () => getRepository().listWorkspaces())

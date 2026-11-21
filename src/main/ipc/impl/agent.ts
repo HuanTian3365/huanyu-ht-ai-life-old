@@ -1,8 +1,8 @@
 import { BrowserWindow } from 'electron'
-import { IPC } from '../../shared/ipc'
-import type { AgentEvent } from '../../shared/types/agents'
-import type { ContentBlock } from '../../shared/types/messages'
-import { sendMessage } from '../../core/export'
+import { IPC } from '../../../shared/ipc'
+import type { AgentEvent } from '../../../shared/types/agents'
+import type { ContentBlock } from '../../../shared/types/messages'
+import { sendMessage } from '../../../core/export'
 
 /** 正在生成中的对话 → 它的 AbortController */
 const running = new Map<string, AbortController>()

@@ -1,8 +1,11 @@
 /**
- * 运行期配置：模型接入参数从用户数据目录的 `config.json` 读，注入 `process.env`。
+ * 配置实现：模型接入参数从用户数据目录的 `config.json` 读，注入 `process.env`。
+ *
+ * 这个文件归 `config/file/` 管——一个配置文件一个实现，新增配置（语音、外观之类）
+ * 就往同一目录里加文件，再回 `config/index.ts` 的注册里挂一行。
  *
  * 为什么不编进代码、也不打进安装包：apiKey 跟着安装包分发出去就没法给别人传了。
- * 配置落在用户数据目录（见 paths.ts），装完填一次就长期有效；开发时走
+ * 配置落在用户数据目录（见 ../paths.ts），装完填一次就长期有效；开发时走
  * `~/.huanyu-dev/config.json`，跟正式记忆库分开，和数据库、日志同一套路。
  *
  * core 只认 `process.env`（core/llm/model.ts），注入这一步在 main 做——core 不依赖
@@ -10,7 +13,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { paths } from './paths'
+import { paths } from '../paths'
 
 /** 需要的字段，名字与 core 读的 env 变量一致（见 core/llm/model.ts） */
 const KEYS = ['API_URL', 'API_KEY', 'API_MODEL'] as const

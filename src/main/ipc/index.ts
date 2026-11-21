@@ -1,7 +1,7 @@
-import { IPC } from '../shared/ipc'
-import registerAgentIpc from './ipc/agent'
-import registerDialogIpc from './ipc/dialog'
-import registerConversationIpc from './ipc/conversation'
+import { IPC } from '../../shared/ipc'
+import registerAgentIpc from './impl/agent'
+import registerDialogIpc from './impl/dialog'
+import registerConversationIpc from './impl/conversation'
 
 // 渲染 → 主，不等结果：  ipcRenderer.send   ↔  ipcMain.on
 // 渲染 → 主，等结果：    ipcRenderer.invoke ↔  ipcMain.handle

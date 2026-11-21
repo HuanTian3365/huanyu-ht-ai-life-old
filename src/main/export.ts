@@ -8,4 +8,4 @@ export type { Database } from './database/types'
 
 // ── IPC ──
 /** 把所有 IPC handler 挂到 ipcMain 上 */
-export { default as mount } from './mount'
+export { default as mount } from './ipc'
