@@ -66,6 +66,14 @@ export default function Composer({
           onChange={(e) => {
             setText(e.target.value)
           }}
+          onKeyDown={(e) => {
+            // 回车发送、Shift+Enter 换行。isComposing 是输入法组字中的回车（选词），不能当发送；
+            // 生成中不接回车：那时按钮是「停止」，敲个回车就中断太容易误触
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void handleAction()
+            }
+          }}
           placeholder="Ask the agent to change your code..."
         />
         {/* 底部扩展 */}

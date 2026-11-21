@@ -14,6 +14,11 @@ import Composer from './Composer'
 import MessageItem from './MessageItem'
 import MessageLoading from './MessageLoading'
 
+/** 距底部多少像素之内算「贴着底部」（跟着内容走）；超过就当成用户在翻历史 */
+const BOTTOM_GAP = 32
+/** 自己贴底之后的这段时间里，scroll 事件当作是程序造成的，不参与「是否在底部」的判断 */
+const STICK_SETTLE_MS = 0
+
 interface Props {
   /** 当前对话 id：切对话后要重新贴底，列表得知道自己换的是哪个对话 */
   conversationId: string | null
@@ -35,18 +40,52 @@ export default function MessageList({
   onSend,
   onAbort
 }: Props): React.JSX.Element {
+  //
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  /** 是否跟着内容往下走：只有视口贴着底部时才跟随，用户往上翻就停手 */
+  const stickRef = useRef(true)
+  /** 上一次「程序贴底」的时间，用来忽略自己引起的 scroll 事件 */
+  const stuckAtRef = useRef(0)
 
-  /** 滚动到底部 */
+  /** 贴到底。记时间戳，免得下面把这次滚动误判成「用户翻上去了」 */
   const stickToBottom = useCallback((): void => {
     const el = viewportRef.current
     if (el === null) return
+    stuckAtRef.current = performance.now()
     el.scrollTop = el.scrollHeight
   }, [])
+
+  // 用户滚动 → 重新判断贴不贴底。刚贴底那几百毫秒的 scroll 事件跳过：
+  // 那时消息块可能还在补布局，落点偏小，不能当成用户离开了底部
+  useEffect(() => {
+    const el = viewportRef.current
+    if (el === null) return
+    const onScroll = (): void => {
+      if (performance.now() - stuckAtRef.current < STICK_SETTLE_MS) return
+      stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_GAP
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // 内容尺寸一变就重新贴底：首屏之外的消息块是惰性布局（content-visibility），
+  // 进场时按 contain-intrinsic-size 的估算高度算出来偏小，滚完会差一截；
+  // 跟着真实高度多校正几次，才真的停在底部
+  useEffect(() => {
+    const el = contentRef.current
+    if (el === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (stickRef.current) stickToBottom()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [stickToBottom])
 
   // 切换对话自动滚动到底部
   useEffect(() => {
     if (isLoading) return
+    stickRef.current = true
     const raf = requestAnimationFrame(stickToBottom)
     return () => cancelAnimationFrame(raf)
   }, [conversationId, isLoading, stickToBottom])
@@ -70,7 +109,7 @@ export default function MessageList({
             '[&::-webkit-scrollbar-thumb:hover]:bg-foreground/35'
           ].join(' ')}
         >
-          <MessageScrollerContent className="px-10 gap-0">
+          <MessageScrollerContent ref={contentRef} className="px-10 gap-0">
             {/* 状态区 */}
             {isLoading && (
               <div className="py-10 text-center text-sm text-muted-foreground">加载中…</div>
@@ -85,7 +124,7 @@ export default function MessageList({
                 key={m.id}
                 messageId={m.id}
                 className={clsx({
-                  'mt-5': i === 0,
+                  'mt-5': true,
                   'mb-5': i === messages.length - 1 && !isReplying
                 })}
               >
