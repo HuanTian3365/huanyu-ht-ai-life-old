@@ -106,25 +106,14 @@ function toStatus(message: BaseMessage): MessageStatus {
   return status === 'aborted' || status === 'error' ? status : 'done'
 }
 
-export interface ProjectContext {
-  /**
-   * 这条消息在 messages 数组里的位置（从 1 起）。
-   * 只用来给「没有 id 的消息」兜底生成 id，不进 MessageView —— 界面拿不到序号。
-   */
-  seq: number
-}
-
 /**
  * 投影一条 LangChain 消息。
  *
- * 没有 id 的消息（少见，一般是手动构造的）用 `msg-序号` 兜底，
- * 保证同一条消息每次投影出来的 id 都一样，前端列表不会因为重读而错位。
+ * id 直接用消息自己的：LangGraph 落库时保证有，没有就是数据本身有问题，不在这儿补。
  */
-export function toChatMessage(message: BaseMessage, ctx: ProjectContext): MessageView {
-  console.log('toChatMessage:', message)
-
+export function toChatMessage(message: BaseMessage): MessageView {
   return {
-    id: message.id ?? `msg-${ctx.seq}`,
+    id: message.id as string,
     role: ROLE_MAP[message.getType()] ?? 'system',
     content: toBlocks(message),
     status: toStatus(message),
@@ -134,5 +123,5 @@ export function toChatMessage(message: BaseMessage, ctx: ProjectContext): Messag
 
 /** 批量投影：state 里的 messages 数组 → 界面要的历史 */
 export function toChatMessages(messages: readonly BaseMessage[]): MessageView[] {
-  return messages.map((message, index) => toChatMessage(message, { seq: index + 1 }))
+  return messages.map((message) => toChatMessage(message))
 }

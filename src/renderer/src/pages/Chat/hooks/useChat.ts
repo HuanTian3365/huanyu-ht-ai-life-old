@@ -122,9 +122,6 @@ export function useChat(conversationId: string | null): UseChatResult {
     await agentApi.abort(conversationId)
     // 这里不关发送状态，等真正停下来再关（见 send 的 finally）
   }
-  setTimeout(() => {
-    console.log(messages)
-  }, 1000)
   return {
     messages,
     isLoading,

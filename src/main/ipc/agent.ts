@@ -63,7 +63,7 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     if (typeof text !== 'string' || text.trim() === '') {
       throw new Error('agent.send: text 必须是非空字符串')
     }
-    // 同一对话不允许并发：两条流交错落库会让 seq 乱掉
+    // 同一对话不允许并发：两条流交错落库会把消息顺序搅乱
     if (running.has(conversationId)) {
       throw new Error('该对话正在生成中，请先停止')
     }

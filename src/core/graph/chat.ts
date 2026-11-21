@@ -1,9 +1,7 @@
 import type { BaseMessage } from '@langchain/core/messages'
 import type { LangGraphRunnableConfig } from '@langchain/langgraph'
 import { END, START, StateGraph } from '@langchain/langgraph'
-import type { MessageView } from '@shared/types/messages'
 import { getModel } from '@core/llm/model'
-import { toChatMessages } from '@core/message/projection'
 import { ChatState } from './state'
 import { getCheckpointStore } from './saver'
 
@@ -66,15 +64,4 @@ export function toRunnableConfig(turn: TurnConfig): LangGraphRunnableConfig {
     signal: turn.signal
   }
 }
-/**
- * 读一个会话的全部历史。
- *
- * 消息只存在 checkpoint 里，所以这里是「取图状态 → 投影成界面要的形状」。
- * 想读任意一步的历史（分叉 / 重新生成），用 `graph.getStateHistory()` 取某个快照再投影。
- */
-export async function listConversationMessages(conversationId: string): Promise<MessageView[]> {
-  const graph = getChatGraph()
-  const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
-  const messages = (snapshot.values?.messages ?? []) as BaseMessage[]
-  return toChatMessages(messages)
-}
+

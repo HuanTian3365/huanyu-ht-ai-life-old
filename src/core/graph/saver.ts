@@ -15,8 +15,7 @@ import type {
   CheckpointTuple,
   PendingWrite
 } from '@langchain/langgraph-checkpoint'
-import type { Statement } from 'better-sqlite3'
-import type { Database } from './types'
+import type BetterSqlite3 from 'better-sqlite3'
 
 /**
  * LangGraph 的 checkpointer：对话状态的唯一权威存储。
@@ -79,13 +78,13 @@ function sortPendingWriteColumns(columns: WriteColumn[]): WriteColumn[] {
 }
 
 class SqliteSaver extends BaseCheckpointSaver {
-  private readonly database: Database
+  private readonly database: BetterSqlite3.Database
   private ready = false
-  private stmtWithoutId!: Statement
-  private stmtWithId!: Statement
-  private putStmt!: Statement
+  private stmtWithoutId!: BetterSqlite3.Statement
+  private stmtWithId!: BetterSqlite3.Statement
+  private putStmt!: BetterSqlite3.Statement
 
-  constructor(database: Database) {
+  constructor(database: BetterSqlite3.Database) {
     super()
     this.database = database
   }
@@ -409,7 +408,7 @@ let saver: SqliteSaver | null = null
  * 共用同一个文件和同一个连接，所以必须接在已经打开的那一个实例上。
  * 进程内只初始化一次。
  */
-export function openCheckpointStore(database: Database): SqliteSaver {
+export function openCheckpointStore(database: BetterSqlite3.Database): SqliteSaver {
   if (saver !== null) return saver
   saver = new SqliteSaver(database)
   return saver

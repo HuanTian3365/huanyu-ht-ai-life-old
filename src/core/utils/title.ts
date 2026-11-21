@@ -1,7 +1,7 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
 import { getModel } from '@core/llm/model'
-import { extractText } from '@core/message/fromLangchain'
+import { parseContent } from '@core/utils/parseStream'
 // 只依赖 main 的仓储层，不走 `@main`（门面）：门面会拉起 mount → ipc/*，
 // 而 ipc 又反过来 import core/export，绕回去就是循环依赖。
 import { getRepository } from '@main/database'
@@ -37,7 +37,7 @@ export async function getConversationTitle(
       new HumanMessage(`用户：${userText}`)
     ])
 
-    const title = extractText(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
+    const title = parseContent(res.content).replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
     if (title.length === 0) return
 
     await getRepository().updateConversationTitle(conversationId, title)

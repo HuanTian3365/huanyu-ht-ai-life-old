@@ -6,25 +6,19 @@
         "description": "应用端"
     },
     "src/core": {
-        "description": "核心：对话图、存储、模型"
+        "description": "核心：对话图、模型、消息映射"
     },
     "src/preload": {
         "description": "接口管理"
     },
-    "src/preload/api/conversation.ts": {
-        "description": "会话 API 暴露"
-    },
-    "src/main/ipc/conversation.ts": {
-        "description": "会话 IPC 注册"
-    },
     "src/shared": {
         "description": "跨层共享"
     },
+    "src/shared/ipc.ts": {
+        "description": "IPC 通道名"
+    },
     "src/shared/types": {
         "description": "领域类型"
-    },
-    "src/shared/types/db.ts": {
-        "description": "数据库表类型"
     },
     "src/shared/types/messages.ts": {
         "description": "消息视图类型"
@@ -32,14 +26,17 @@
     "src/shared/types/agents.ts": {
         "description": "事件协议"
     },
+    "src/shared/types/conversationList.ts": {
+        "description": "对话列表三层类型"
+    },
     "src/core/index.ts": {
         "description": "门面"
     },
+    "src/core/export.ts": {
+        "description": "对外出口"
+    },
     "src/core/agent/loop.ts": {
         "description": "一轮对话"
-    },
-    "src/core/agent/title.ts": {
-        "description": "对话标题"
     },
     "src/core/graph": {
         "description": "对话图"
@@ -53,74 +50,107 @@
     "src/core/graph/state.ts": {
         "description": "图状态"
     },
-    "src/core/message/projection.ts": {
-        "description": "消息投影"
-    },
-    "src/core/message/blocks.ts": {
-        "description": "消息解析"
-    },
-    "src/core/message/fromLangchain.ts": {
-        "description": "取文本与思考"
-    },
     "src/core/llm/model.ts": {
         "description": "初始化模型"
     },
-    "src/core/log.ts": {
+    "src/core/utils": {
+        "description": "工具函数"
+    },
+    "src/core/utils/getHistoryMessage.ts": {
+        "description": "读会话历史消息"
+    },
+    "src/core/utils/log.ts": {
         "description": "原始输出日志"
     },
-    "src/core/tools": {
-        "description": "工具"
+    "src/core/utils/mappingMessage.ts": {
+        "description": "LangChain → 界面消息映射"
     },
-    "src/core/tools/index.ts": {
-        "description": "工具注册表"
+    "src/core/utils/parseStream.ts": {
+        "description": "解析流式正文与思考"
     },
-    "src/core/tools/execute.ts": {
-        "description": "工具执行器"
-    },
-    "src/core/tools/impl/readFile.ts": {
-        "description": "读文件工具"
-    },
-    "src/core/db": {
-        "description": "数据库层"
-    },
-    "src/core/db/index.ts": {
-        "description": "连接管理"
-    },
-    "src/core/db/types.ts": {
-        "description": "连接类型"
-    },
-    "src/core/db/init": {
-        "description": "建库"
-    },
-    "src/core/db/init/migrate.ts": {
-        "description": "迁移入口"
-    },
-    "src/core/db/init/sql.ts": {
-        "description": "建表SQL"
-    },
-    "src/core/db/init/data.ts": {
-        "description": "默认数据"
-    },
-    "src/core/db/service": {
-        "description": "数据访问"
-    },
-    "src/core/db/service/types.ts": {
-        "description": "接口定义"
-    },
-    "src/core/db/service/impl": {
-        "description": "具体实现"
-    },
-    "src/core/db/service/impl/sqlite/converter.ts": {
-        "description": "行转换"
-    },
-    "src/core/db/service/impl/sqlite/index.ts": {
-        "description": "Sqlite实现"
-    },
-    "src/core/db/service/impl/sqlite/utils.ts": {
-        "description": "排序工具"
+    "src/core/utils/title.ts": {
+        "description": "生成对话标题"
     },
     "src/core/test": {
-        "description": "测试"
+        "description": "自检脚本"
+    },
+    "src/main/index.ts": {
+        "description": "主进程入口"
+    },
+    "src/main/export.ts": {
+        "description": "对外出口"
+    },
+    "src/main/mount.ts": {
+        "description": "IPC 注册中心"
+    },
+    "src/main/debug.ts": {
+        "description": "调试写文件"
+    },
+    "src/main/ipc/agent.ts": {
+        "description": "对话 IPC 注册"
+    },
+    "src/main/ipc/conversation.ts": {
+        "description": "会话 IPC 注册"
+    },
+    "src/main/ipc/dialog.ts": {
+        "description": "系统对话框 IPC 注册"
+    },
+    "src/main/database": {
+        "description": "数据库层"
+    },
+    "src/main/database/index.ts": {
+        "description": "连接管理"
+    },
+    "src/main/database/types.ts": {
+        "description": "连接类型"
+    },
+    "src/main/database/init": {
+        "description": "建库"
+    },
+    "src/main/database/init/migrate.ts": {
+        "description": "迁移入口"
+    },
+    "src/main/database/init/sql.ts": {
+        "description": "建表SQL"
+    },
+    "src/main/database/init/data.ts": {
+        "description": "默认数据"
+    },
+    "src/main/database/service": {
+        "description": "数据访问"
+    },
+    "src/main/database/service/types.ts": {
+        "description": "接口定义"
+    },
+    "src/main/database/service/impl/sqlite/converter.ts": {
+        "description": "行转换"
+    },
+    "src/main/database/service/impl/sqlite/index.ts": {
+        "description": "Sqlite实现"
+    },
+    "src/main/database/service/impl/sqlite/utils.ts": {
+        "description": "排序工具"
+    },
+    "src/preload/index.ts": {
+        "description": "预加载入口"
+    },
+    "src/preload/mount.ts": {
+        "description": "window.api 组装"
+    },
+    "src/preload/api/agent.ts": {
+        "description": "对话 API 暴露"
+    },
+    "src/preload/api/conversation.ts": {
+        "description": "会话 API 暴露"
+    },
+    "src/preload/api/dialog.ts": {
+        "description": "对话框 API 暴露"
+    },
+    "src/renderer/src/lib/ipc.ts": {
+        "description": "window.api 调用封装"
+    },
+    "src/renderer/src/router/routers.tsx": {
+        "description": "路由表"
     },
     "src/renderer/src/hooks/useConversationList.ts": {
         "description": "会话列表"
@@ -164,7 +194,19 @@
     "src/renderer/src/pages/Chat/components/MessageItem.tsx": {
         "description": "单条消息"
     },
-    "src/core/utils/title.ts": {
-        "description": "生成对话标题"
+    "src/renderer/src/pages/Chat/components/MessageBlocks.tsx": {
+        "description": "内容块分发"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockText.tsx": {
+        "description": "正文块"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockReasoning.tsx": {
+        "description": "思考块"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockError.tsx": {
+        "description": "错误块"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockUnknown.tsx": {
+        "description": "未知块兜底"
     }
 }

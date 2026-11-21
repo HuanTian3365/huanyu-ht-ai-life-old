@@ -1,5 +1,5 @@
 import { IPC } from '../../shared/ipc'
-import { listConversationMessages } from '../../core/export'
+import { getHistoryMessage } from '../../core/export'
 import { getRepository } from '../database'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
@@ -30,6 +30,6 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
   // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message。
   // 也不提供「追加消息」通道：消息只由图写，渲染层不该能直接往状态里塞。
   ipcMain.handle(IPC.conversation.message.list, (_event, conversationId: string) =>
-    listConversationMessages(conversationId)
+    getHistoryMessage(conversationId)
   )
 }

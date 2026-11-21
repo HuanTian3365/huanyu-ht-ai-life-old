@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
 import type { BaseMessage } from '@langchain/core/messages'
 import type { AgentEvent } from '@shared/types/agents'
-import { extractReasoningDelta, extractText } from '@core/message/fromLangchain'
-import { toChatMessage } from '@core/message/projection'
+import { parseContent, parseReasoning } from '@core/utils/parseStream'
+import { toChatMessage } from '@core/utils/mappingMessage'
 import { getChatGraph, toRunnableConfig } from '@core/graph/chat'
 
 import { createDebugLog } from '@core/utils/log'
@@ -36,15 +36,9 @@ export async function sendMessage(
   let reasoning = ''
 
   // 界面回推自己的消息
-  emit({
-    type: 'user-message',
-    conversationId,
-    message: toChatMessage(userMessage, { seq: history.length + 1 })
-  })
+  emit({ type: 'user-message', conversationId, message: toChatMessage(userMessage) })
   // 声明agent开始调用
   emit({ type: 'assistant-start', conversationId })
-  // agent排序
-  const assistantSeq = history.length + 2
 
   try {
     const stream = await graph.stream(
@@ -57,12 +51,14 @@ export async function sendMessage(
       if (messageChunk === undefined) continue
 
       // 获取思考内容和返回值
-      const think = extractReasoningDelta(messageChunk)
-      const delta = extractText(messageChunk.content)
+      const think = parseReasoning(messageChunk)
+      const delta = parseContent(messageChunk.content)
 
       // 组装输出
       reasoning += think
       reply += delta
+
+      console.debug('\n======\n思考:', reasoning, '\n内容:', reply)
       // 界面回推
       emit({ type: 'assistant-delta', conversationId, text: delta })
     }
@@ -81,14 +77,11 @@ export async function sendMessage(
       produced[produced.length - 1] ??
       new AIMessage({
         content: reply,
+        id: randomUUID(),
         additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
       })
     // 界面回推
-    emit({
-      type: 'assistant-end',
-      conversationId,
-      message: toChatMessage(finalMessage, { seq: assistantSeq })
-    })
+    emit({ type: 'assistant-end', conversationId, message: toChatMessage(finalMessage) })
 
     // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
     debugLog.debugLogStep(finalMessage)
@@ -105,12 +98,12 @@ export async function sendMessage(
       message: toChatMessage(
         new AIMessage({
           content: [{ type: 'text', text: '' }],
+          id: randomUUID(),
           additional_kwargs: {
             status: 'error',
             error_message: err instanceof Error ? err.message : String(err)
           }
-        }),
-        { seq: assistantSeq }
+        })
       )
     })
     throw err
@@ -133,10 +126,6 @@ export async function sendMessage(
     } catch (err) {
       console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)
     }
-    emit({
-      type: 'assistant-end',
-      conversationId,
-      message: toChatMessage(aborted, { seq: assistantSeq })
-    })
+    emit({ type: 'assistant-end', conversationId, message: toChatMessage(aborted) })
   }
 }
