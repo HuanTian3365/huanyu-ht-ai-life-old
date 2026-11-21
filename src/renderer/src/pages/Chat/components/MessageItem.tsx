@@ -6,7 +6,7 @@ import {
   CollapsibleTrigger
 } from '@renderer/components/ui/collapsible'
 import { Bubble, BubbleContent } from '@renderer/components/ui/bubble'
-import { Message, MessageContent, MessageFooter } from '@renderer/components/ui/message'
+import { Message, MessageContent } from '@renderer/components/ui/message'
 import type { MessageView } from '@shared/types/messages'
 import MessageBlocks from './MessageBlocks'
 
@@ -16,12 +16,6 @@ interface Props {
 
 /** 工具结果超过这个长度就默认折叠 */
 const TOOL_COLLAPSE_THRESHOLD = 300
-
-/** Unix 毫秒 → HH:mm */
-function formatTime(ts: number): string {
-  const d = new Date(ts)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
 
 /** 拼出纯文本，用来判断长度 */
 function plainTextOf(message: MessageView): string {
@@ -76,9 +70,6 @@ export default function MessageItem({ message }: Props): React.JSX.Element {
             {bubble}
           </>
         )}
-        <MessageFooter className={isUser ? 'px-0 flex gap-2 flex-row-reverse' : 'px-0 flex gap-2'}>
-          {formatTime(message.createdAt)}
-        </MessageFooter>
       </MessageContent>
     </Message>
   )

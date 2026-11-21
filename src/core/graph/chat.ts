@@ -22,13 +22,9 @@ async function callModel(
   config: LangGraphRunnableConfig
 ): Promise<{ messages: BaseMessage[] }> {
   const model = await getModel()
+  // 不覆盖 response.id：LangGraph 的 messages 流靠 message.id 判断「这条是不是已经推过」，
+  // 换掉它会让末尾那条完整消息失去去重依据，被当成新消息再推一遍
   const response = await model.invoke(state.messages, config)
-
-  // 统一用我们自己生成的 id：前端在 assistant-start 时已经拿到它，
-  // 不能让 provider 的 chatcmpl-xxx 顶掉，否则流式占位气泡接不上最终消息。
-  const assistantId = config.configurable?.assistant_id
-  if (typeof assistantId === 'string' && assistantId !== '') response.id = assistantId
-
   return { messages: [response] }
 }
 
@@ -57,8 +53,6 @@ export function getChatGraph(): ChatGraph {
 export interface TurnConfig {
   /** 会话 id，即 checkpointer 的 thread_id */
   threadId: string
-  /** 这一轮 assistant 消息的 id，由调用方生成后传进来 */
-  assistantId: string
   /** 中断信号，透传给模型请求 */
   signal?: AbortSignal
 }
@@ -67,8 +61,7 @@ export interface TurnConfig {
 export function toRunnableConfig(turn: TurnConfig): LangGraphRunnableConfig {
   return {
     configurable: {
-      thread_id: turn.threadId,
-      assistant_id: turn.assistantId
+      thread_id: turn.threadId
     },
     signal: turn.signal
   }
@@ -83,5 +76,5 @@ export async function listConversationMessages(conversationId: string): Promise<
   const graph = getChatGraph()
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
   const messages = (snapshot.values?.messages ?? []) as BaseMessage[]
-  return toChatMessages(messages, conversationId)
+  return toChatMessages(messages)
 }

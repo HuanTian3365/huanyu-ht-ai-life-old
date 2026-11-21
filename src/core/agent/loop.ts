@@ -18,14 +18,8 @@ export async function sendMessage(
   /** ====================  新的  ==================== */
   // 模型
   const graph = getChatGraph()
-  // agent回复ID
-  const assistantId = randomUUID()
   // 配置(框架使用)
-  const config = toRunnableConfig({
-    threadId: conversationId,
-    assistantId,
-    signal
-  })
+  const config = toRunnableConfig({ threadId: conversationId, signal })
   // 用户是否中断对话
   const isAborted = (): boolean => signal?.aborted === true
   // 获取历史消息
@@ -45,10 +39,10 @@ export async function sendMessage(
   emit({
     type: 'user-message',
     conversationId,
-    message: toChatMessage(userMessage, { conversationId, seq: history.length + 1 })
+    message: toChatMessage(userMessage, { seq: history.length + 1 })
   })
   // 声明agent开始调用
-  emit({ type: 'assistant-start', conversationId, messageId: assistantId })
+  emit({ type: 'assistant-start', conversationId })
   // agent排序
   const assistantSeq = history.length + 2
 
@@ -59,27 +53,18 @@ export async function sendMessage(
     )
 
     for await (const payload of stream) {
-      const [messageChunk, status] = payload
+      const [messageChunk] = payload
       if (messageChunk === undefined) continue
 
       // 获取思考内容和返回值
       const think = extractReasoningDelta(messageChunk)
       const delta = extractText(messageChunk.content)
 
-      // LangGraph 在流末尾会把,内容等于已经累积的全文,这里判断拦截
-      // 根据测试,每次对话最后一个流的name是存在的,在这之前都是undefined,所以以此判断是否跳过最后一个对话(累计全文)
-      if (status.name) continue
-
       // 组装输出
       reasoning += think
       reply += delta
       // 界面回推
-      emit({
-        type: 'assistant-delta',
-        conversationId,
-        messageId: assistantId,
-        text: delta
-      })
+      emit({ type: 'assistant-delta', conversationId, text: delta })
     }
 
     // 流结束但用户已点停止：节点没跑完，checkpoint 里没有这条，要手动补 aborted
@@ -96,15 +81,13 @@ export async function sendMessage(
       produced[produced.length - 1] ??
       new AIMessage({
         content: reply,
-        id: assistantId,
         additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
       })
     // 界面回推
     emit({
       type: 'assistant-end',
       conversationId,
-      messageId: assistantId,
-      message: toChatMessage(finalMessage, { conversationId, seq: assistantSeq })
+      message: toChatMessage(finalMessage, { seq: assistantSeq })
     })
 
     // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
@@ -119,17 +102,15 @@ export async function sendMessage(
     emit({
       type: 'assistant-end',
       conversationId,
-      messageId: assistantId,
       message: toChatMessage(
         new AIMessage({
           content: [{ type: 'text', text: '' }],
-          id: assistantId,
           additional_kwargs: {
             status: 'error',
             error_message: err instanceof Error ? err.message : String(err)
           }
         }),
-        { conversationId, seq: assistantSeq }
+        { seq: assistantSeq }
       )
     })
     throw err
@@ -143,7 +124,6 @@ export async function sendMessage(
     // 中断时节点还没跑完，state 里没有这条 assistant——手动补一条带半截内容的
     const aborted = new AIMessage({
       content: reply,
-      id: assistantId,
       additional_kwargs: { status: 'aborted', reasoning_content: reasoning }
     })
     try {
@@ -156,8 +136,7 @@ export async function sendMessage(
     emit({
       type: 'assistant-end',
       conversationId,
-      messageId: assistantId,
-      message: toChatMessage(aborted, { conversationId, seq: assistantSeq })
+      message: toChatMessage(aborted, { seq: assistantSeq })
     })
   }
 }

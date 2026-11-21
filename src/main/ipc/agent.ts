@@ -10,9 +10,7 @@ const running = new Map<string, AbortController>()
 /** 正在生成中的一轮 → 已生成的内容。assistant-start 建、assistant-end 删 */
 interface LiveStream {
   conversationId: string
-  messageId: string
   blocks: ContentBlock[]
-  startedAt: number
 }
 const live = new Map<string, LiveStream>()
 
@@ -35,16 +33,13 @@ function broadcast(event: AgentEvent): void {
     case 'assistant-start':
       live.set(event.conversationId, {
         conversationId: event.conversationId,
-        messageId: event.messageId,
-        blocks: [],
-        startedAt: Date.now()
+        blocks: []
       })
       break
     case 'assistant-delta': {
+      // 一个会话同时只有一轮：running 挡住了并发，这里不用再靠消息 id 区分
       const current = live.get(event.conversationId)
-      if (current !== undefined && current.messageId === event.messageId) {
-        current.blocks = appendDeltaText(current.blocks, event.text)
-      }
+      if (current !== undefined) current.blocks = appendDeltaText(current.blocks, event.text)
       break
     }
     case 'assistant-end':
@@ -95,6 +90,8 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
     if (typeof conversationId !== 'string' || conversationId.trim() === '') {
       throw new Error('agent.snapshot: conversationId 必须是非空字符串')
     }
-    return live.get(conversationId) ?? null
+    // 流已经结束就不给快照：那一轮已经落库，客户端重读历史就能拿到，
+    // 再补一条占位会变成永远填不上的空气泡
+    return running.has(conversationId) ? (live.get(conversationId) ?? null) : null
   })
 }

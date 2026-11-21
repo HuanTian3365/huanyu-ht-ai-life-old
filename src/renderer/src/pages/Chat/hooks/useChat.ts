@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { MessageView } from '@shared/types/messages'
 import type { ActiveStream, AgentEvent } from '@shared/types/agents'
 
+/** 占位气泡的临时 id：既当 React 的列表 key，也用来认出「这条还没落库」；落库后会被真身的 id 顶掉 */
+const PENDING_ID = 'pending'
+
 export interface UseChatResult {
   /** 当前对话的消息，按顺序排好 */
   messages: MessageView[]
@@ -119,7 +122,9 @@ export function useChat(conversationId: string | null): UseChatResult {
     await agentApi.abort(conversationId)
     // 这里不关发送状态，等真正停下来再关（见 send 的 finally）
   }
-
+  setTimeout(() => {
+    console.log(messages)
+  }, 1000)
   return {
     messages,
     isLoading,
@@ -158,36 +163,18 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
         : [...messages, event.message]
 
     case 'assistant-start':
-      return [
-        ...messages,
-        {
-          id: event.messageId,
-          conversationId: event.conversationId,
-          // 占位消息还没落库，拿不到真 seq。
-          // 用最大值垫底，任何按 seq 排序的地方它都排最后；
-          // assistant-end 会用库里那条整条替换，seq 自动归位。
-          seq: Number.MAX_SAFE_INTEGER,
-          role: 'assistant',
-          content: [{ type: 'text', text: '' }],
-          status: 'done',
-          toolCallId: null,
-          metadata: null,
-          createdAt: Date.now()
-        }
-      ]
+      return [...messages, pendingMessage([])]
 
     case 'assistant-delta':
       return messages.map((m) =>
-        m.id === event.messageId ? { ...m, content: appendDelta(m.content, event.text) } : m
+        m.id === PENDING_ID ? { ...m, content: appendDelta(m.content, event.text) } : m
       )
 
     case 'assistant-end': {
-      // 找到占位消息就整条替换成库里的真身（含真 seq / metadata）
-      const exists = messages.some((m) => m.id === event.messageId)
-      if (exists) {
-        return messages.map((m) => (m.id === event.messageId ? event.message : m))
-      }
-      // 找不到说明中途切走又切回来了，占位消息已经被 listMessages 覆盖掉。
+      // 找到占位就整条替换成库里的真身（含真 id / seq / metadata）
+      const at = messages.findIndex((m) => m.id === PENDING_ID)
+      if (at !== -1) return messages.map((m, index) => (index === at ? event.message : m))
+      // 找不到说明中途切走又切回来了，占位已经被 listMessages 覆盖掉。
       // 直接追加，保证最终能看到这条消息。
       return [...messages, event.message]
     }
@@ -208,23 +195,29 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
 }
 
 /**
- * 把「正在生成中的一轮」做成占位消息接到历史末尾。
- * id 必须用 main 侧那个 messageId，后续 delta 才能接上。
+ * 把「正在生成中的一轮」做成占位气泡接到历史末尾。
+ *
+ * 同一个会话同时只有一轮，所以列表里已经有占位就不再造第二条。
  */
 function applySnapshot(messages: MessageView[], snapshot: ActiveStream): MessageView[] {
-  if (messages.some((m) => m.id === snapshot.messageId)) return messages
-  return [
-    ...messages,
-    {
-      id: snapshot.messageId,
-      conversationId: snapshot.conversationId,
-      seq: Number.MAX_SAFE_INTEGER,
-      role: 'assistant',
-      content: snapshot.blocks,
-      status: 'done',
-      toolCallId: null,
-      metadata: null,
-      createdAt: snapshot.startedAt
-    }
-  ]
+  if (messages.some((m) => m.id === PENDING_ID)) return messages
+  return [...messages, pendingMessage(snapshot.blocks)]
+}
+
+/**
+ * 造一条「还没落库」的占位气泡。
+ *
+ * 它靠 `id === PENDING_ID` 被认出来：delta 往里拼字、assistant-end 把它整条换成库里那份。
+ */
+function pendingMessage(blocks: MessageView['content']): MessageView {
+  return {
+    id: PENDING_ID,
+    // 还没进 checkpoint 的序列，拿最大值垫底；assistant-end 换成真身后 seq 自动归位
+    seq: Number.MAX_SAFE_INTEGER,
+    role: 'assistant',
+    content: blocks,
+    status: 'done',
+    toolCallId: null,
+    metadata: null
+  }
 }

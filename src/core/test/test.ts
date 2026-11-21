@@ -76,7 +76,7 @@ const ai = new AIMessage({
   usage_metadata: { input_tokens: 10, output_tokens: 5, total_tokens: 15 }
 })
 
-const projected = toChatMessage(ai, { conversationId: 'c', seq: 2 })
+const projected = toChatMessage(ai, { seq: 2 })
 assert.equal(projected.role, 'assistant')
 assert.equal(projected.id, 'm2')
 assert.equal(projected.seq, 2)
@@ -92,21 +92,15 @@ assert.deepEqual(
 assert.equal((projected.content[2] as { id: string }).id, 'call_1')
 ok('reasoning / text / tool-call 的顺序，以及 status / model / usage 的投影')
 
-// 用户消息没有 id 时用「会话:序号」兜底，保证每次投影出来的 id 都一样
-const human = toChatMessage(new HumanMessage({ content: '你好' }), {
-  conversationId: 'c',
-  seq: 1
-})
+// 用户消息没有 id 时用「msg-序号」兜底，保证每次投影出来的 id 都一样
+const human = toChatMessage(new HumanMessage({ content: '你好' }), { seq: 1 })
 assert.equal(human.role, 'user')
-assert.equal(human.id, 'c:1')
+assert.equal(human.id, 'msg-1')
 assert.deepEqual(human.content, [{ type: 'text', text: '你好' }])
-ok('用户消息投影；缺 id 时用 会话:序号 兜底')
+ok('用户消息投影；缺 id 时用 msg-序号 兜底')
 
 // 什么都没有的消息不能落成空气泡，要补一个 error block
-const empty = toChatMessage(new AIMessage({ id: 'm3', content: '' }), {
-  conversationId: 'c',
-  seq: 3
-})
+const empty = toChatMessage(new AIMessage({ id: 'm3', content: '' }), { seq: 3 })
 assert.equal(empty.content.length, 1)
 assert.equal(empty.content[0].type, 'error')
 ok('空消息补 error block')

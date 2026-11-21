@@ -102,12 +102,10 @@ export interface MessageMetadata {
 export interface MessageView {
   /**
    * 唯一标识符。
-   * 来自 langchain 消息的 `id`；它没有时投影兜底成 `会话:序号`，
+   * 来自 langchain 消息的 `id`；它没有时投影兜底成 `msg-序号`，
    * 保证同一条消息每次投影出来的 id 都一样。
    */
   id: string
-  /** 会话 id */
-  conversationId: string
   /**
    * 会话内序号，从 1 起。
    * **派生值**：按 checkpoint 里 messages 数组的顺序现算，不落库。
@@ -124,6 +122,4 @@ export interface MessageView {
   toolCallId: string | null
   /** 元数据（模型名、用量、阶段） */
   metadata: MessageMetadata | null
-  /** 创建时间，Unix 毫秒；langchain 消息不带时间，目前恒为 0 */
-  createdAt: number
 }

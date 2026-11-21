@@ -131,7 +131,6 @@ function toPhase(message: BaseMessage): MessagePhase | undefined {
 }
 
 export interface ProjectContext {
-  conversationId: string
   /** 会话内序号，从 1 起。按 state 数组顺序现算，不落库 */
   seq: number
 }
@@ -139,17 +138,17 @@ export interface ProjectContext {
 /**
  * 投影一条 LangChain 消息。
  *
- * 没有 id 的消息（少见，一般是手动构造的）用 `会话:序号` 兜底，
+ * 没有 id 的消息（少见，一般是手动构造的）用 `msg-序号` 兜底，
  * 保证同一条消息每次投影出来的 id 都一样，前端列表不会因为重读而错位。
  */
 export function toChatMessage(message: BaseMessage, ctx: ProjectContext): MessageView {
+  console.log('toChatMessage:', message)
   const metadata = toMetadata(message)
   const phase = toPhase(message)
   if (metadata !== null && phase !== undefined) metadata.phase = phase
 
   return {
-    id: message.id ?? `${ctx.conversationId}:${ctx.seq}`,
-    conversationId: ctx.conversationId,
+    id: message.id ?? `msg-${ctx.seq}`,
     seq: ctx.seq,
     role: ROLE_MAP[message.getType()] ?? 'system',
     content: toBlocks(message),
@@ -158,17 +157,11 @@ export function toChatMessage(message: BaseMessage, ctx: ProjectContext): Messag
       message.type === 'tool'
         ? ((message as { tool_call_id?: string }).tool_call_id ?? null)
         : null,
-    metadata,
-    createdAt: 0
+    metadata
   }
 }
 
 /** 批量投影：state 里的 messages 数组 → 界面要的历史 */
-export function toChatMessages(
-  messages: readonly BaseMessage[],
-  conversationId: string
-): MessageView[] {
-  return messages.map((message, index) =>
-    toChatMessage(message, { conversationId, seq: index + 1 })
-  )
+export function toChatMessages(messages: readonly BaseMessage[]): MessageView[] {
+  return messages.map((message, index) => toChatMessage(message, { seq: index + 1 }))
 }
