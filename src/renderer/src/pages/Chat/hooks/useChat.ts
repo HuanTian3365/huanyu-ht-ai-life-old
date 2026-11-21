@@ -189,6 +189,23 @@ function appendDelta(content: MessageView['content'], delta: string): MessageVie
 }
 
 /**
+ * 把思考增量拼到最前面的 reasoning 块上。
+ *
+ * 思考永远排在正文上面，和历史投影（mappingMessage 里 reasoning 是 unshift 到最前）一致，
+ * 所以这里不往后追加，而是针对第一块合并。
+ */
+function appendReasoning(
+  content: MessageView['content'],
+  delta: string
+): MessageView['content'] {
+  const first = content[0]
+  if (first !== undefined && first.type === 'reasoning') {
+    return [{ type: 'reasoning', text: first.text + delta }, ...content.slice(1)]
+  }
+  return [{ type: 'reasoning', text: delta }, ...content]
+}
+
+/**
  * 把一条 agent 事件应用到消息数组上，返回新数组。
  *
  * 纯函数：不读 state、不调 setState，可以脱离 React 单独验证。
@@ -208,6 +225,11 @@ function applyAgentEvent(messages: MessageView[], event: AgentEvent): MessageVie
     case 'assistant-delta':
       return messages.map((m) =>
         m.id === PENDING_ID ? { ...m, content: appendDelta(m.content, event.text) } : m
+      )
+
+    case 'reasoning-delta':
+      return messages.map((m) =>
+        m.id === PENDING_ID ? { ...m, content: appendReasoning(m.content, event.text) } : m
       )
 
     case 'assistant-end': {

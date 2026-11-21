@@ -16,6 +16,11 @@ export type AgentEvent =
       conversationId: string
       text: string
     }
+  | /** Agent回推思考增量（thinking 模型才有） */ {
+      type: 'reasoning-delta'
+      conversationId: string
+      text: string
+    }
   | /** Agent结束输出 */ {
       type: 'assistant-end'
       conversationId: string

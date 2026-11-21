@@ -23,6 +23,15 @@ function appendDeltaText(blocks: ContentBlock[], text: string): ContentBlock[] {
   return [...blocks, { type: 'text', text }]
 }
 
+/** 把一段思考追加到开头的 reasoning block 上（思考永远排在正文上面） */
+function appendReasoningText(blocks: ContentBlock[], text: string): ContentBlock[] {
+  const first = blocks[0]
+  if (first !== undefined && first.type === 'reasoning') {
+    return [{ type: 'reasoning', text: first.text + text }, ...blocks.slice(1)]
+  }
+  return [{ type: 'reasoning', text }, ...blocks]
+}
+
 /**
  * 把 core 推出来的事件转发给所有渲染进程。
  * 用 getAllWindows() 而不是把窗口实例传进 mount()，
@@ -40,6 +49,11 @@ function broadcast(event: AgentEvent): void {
       // 一个会话同时只有一轮：running 挡住了并发，这里不用再靠消息 id 区分
       const current = live.get(event.conversationId)
       if (current !== undefined) current.blocks = appendDeltaText(current.blocks, event.text)
+      break
+    }
+    case 'reasoning-delta': {
+      const current = live.get(event.conversationId)
+      if (current !== undefined) current.blocks = appendReasoningText(current.blocks, event.text)
       break
     }
     case 'tool-start': {

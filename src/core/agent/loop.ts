@@ -5,9 +5,17 @@ import type { AgentEvent } from '@shared/types/agents'
 import { parseContent, parseReasoning } from '@core/utils/parseStream'
 import { toChatMessage, toMergedAssistantView } from '@core/utils/mappingMessage'
 import { getChatGraph, toRunnableConfig } from '@core/graph/chat'
-
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
+
+/**
+ * 图里 model 一步、tools 一步交替，读一批文件很容易累积十几轮。
+ * 这里设成极大值，等于**不限制步数**（要放开就放开，不设兜底）。
+ *
+ * 用大数而不是 `Infinity`：LangGraph 内部拿它做步数比较和计数运算，
+ * 传 Infinity 属于未定义行为，极大值效果一样又不会踩到奇怪的边界。
+ */
+const GRAPH_RECURSION_LIMIT = 1_000_000
 
 export async function sendMessage(
   conversationId: string,
@@ -47,7 +55,7 @@ export async function sendMessage(
     // 工具调用与结果只有 updates 里是完整的（流里的 tool_call_chunks 是分片 JSON）
     const stream = await graph.stream(
       { messages: [userMessage] },
-      { ...config, streamMode: ['messages', 'updates'] }
+      { ...config, streamMode: ['messages', 'updates'], recursionLimit: GRAPH_RECURSION_LIMIT }
     )
 
     for await (const item of stream) {
@@ -76,8 +84,15 @@ export async function sendMessage(
       reply += delta
 
       console.debug('\n======\n思考:', reasoning, '\n内容:', reply)
-      // 界面回推
-      emit({ type: 'assistant-delta', conversationId, text: delta })
+      // 界面回推：思考和正文分开推，界面才能一边流式显示思考、一边排正文。
+      // 下面两处「测试用」的等待：觉得流式太快就解开注释（毫秒数自己调），不用就注释着
+      if (think !== '') {
+        emit({ type: 'reasoning-delta', conversationId, text: think })
+      }
+      if (delta !== '') {
+        emit({ type: 'assistant-delta', conversationId, text: delta })
+      }
+      await new Promise((resolve) => setTimeout(resolve, 15))
     }
 
     // 流结束但用户已点停止：节点没跑完，checkpoint 里没有这条，要手动补 aborted
