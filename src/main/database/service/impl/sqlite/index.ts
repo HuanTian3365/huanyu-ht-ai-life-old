@@ -16,11 +16,15 @@ import { nextConversationSortIndex } from './utils'
  */
 export function createSqliteRepository(database: Database): DatabaseRepository {
   return {
+    /** ====================  工作区  ==================== */
+    /** 工作区列表 */
     async listWorkspaces() {
       const rows = database.prepare('SELECT * FROM hy_workspace ORDER BY sort_index ASC').all()
       return rows.map((r) => toWorkspace(r as Row))
     },
 
+    /** ====================  分组  ==================== */
+    /** 分组列表 */
     async listGroups() {
       // 组内按 sort_index 排；跨工作区的先后由渲染层按工作区顺序重排，这里只保证同工作区内有序
       const rows = database
@@ -28,7 +32,7 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
         .all()
       return rows.map((r) => toGroup(r as Row))
     },
-
+    /** 新建分组 */
     async createGroup(input) {
       const workspaceId = input.workspaceId ?? DEFAULT_WORKSPACE_ID
       const titleInput = (input.title ?? '').trim()
@@ -77,17 +81,19 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
 
       return toGroup(database.prepare('SELECT * FROM hy_group WHERE id = ?').get(id) as Row)
     },
-
+    /** 分组展开|收起 */
     async setGroupOpen(id, open) {
       database.prepare('UPDATE hy_group SET open_status = ? WHERE id = ?').run(open ? 1 : 0, id)
     },
-
+    /** ====================  会话  ==================== */
+    /** 会话列表 */
     async listConversations() {
       const rows = database
         .prepare('SELECT * FROM hy_conversation ORDER BY group_id ASC, sort_index ASC')
         .all()
       return rows.map((r) => toConversation(r as Row))
     },
+    /** 新建会话 */
 
     async createConversation(groupId) {
       // workspaceId 从所属分组继承；未分组对话落到缺省工作区
@@ -114,7 +120,7 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
 
       return { id, workspaceId, groupId, title, sortIndex, createdAt: now, updatedAt: now }
     },
-
+    /** 更新会话标题 */
     async updateConversationTitle(id, title) {
       // 顺手更新 updated_at：标题变了说明对话有新内容，侧栏排序会用到
       database
@@ -122,6 +128,7 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
         .run(title, Date.now(), id)
     },
 
+    /** 会话信息 */
     async getConversation(id: string) {
       const row = database.prepare('SELECT * FROM hy_conversation WHERE id = ?').get(id) as
         Row | undefined

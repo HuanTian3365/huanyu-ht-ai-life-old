@@ -10,9 +10,11 @@ import type { CreateGroupInput } from '@shared/types/conversationRealize'
  * 由 mount.ts 展开进 api，渲染层的 window.api.workspace 等路径不变。
  */
 const conversationApi = {
+  /** ====================  工作区  ==================== */
   workspace: {
     list: (): Promise<Workspace[]> => ipcRenderer.invoke(IPC.workspace.list)
   },
+  /** ====================  分组  ==================== */
   group: {
     list: (): Promise<Group[]> => ipcRenderer.invoke(IPC.group.list),
     create: (input: CreateGroupInput): Promise<Group> =>
@@ -20,17 +22,18 @@ const conversationApi = {
     expand: (id: string, open: boolean): Promise<void> =>
       ipcRenderer.invoke(IPC.group.expand, id, open)
   },
+  /** ====================  会话  ==================== */
   conversation: {
     list: (): Promise<Conversation[]> => ipcRenderer.invoke(IPC.conversation.list),
     create: (groupId: string | null): Promise<Conversation> =>
       ipcRenderer.invoke(IPC.conversation.create, groupId),
     info: (id: string): Promise<Conversation | null> =>
-      ipcRenderer.invoke(IPC.conversation.info, id),
-    message: {
-      /** 只读：消息存在 LangGraph 的 checkpoint 里，由 core 写入 */
-      list: (conversationId: string): Promise<MessageView[]> =>
-        ipcRenderer.invoke(IPC.conversation.message.list, conversationId)
-    }
+      ipcRenderer.invoke(IPC.conversation.info, id)
+  },
+  /** ====================  消息  ==================== */
+  message: {
+    list: (conversationId: string): Promise<MessageView[]> =>
+      ipcRenderer.invoke(IPC.message.list, conversationId)
   }
 }
 

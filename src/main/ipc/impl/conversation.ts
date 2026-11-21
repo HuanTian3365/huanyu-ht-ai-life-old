@@ -3,8 +3,10 @@ import { getHistoryMessage } from '../../../core/export'
 import { getRepository } from '../../database'
 
 export default function registerConversationIpc(ipcMain: Electron.IpcMain): void {
+  /** ====================  工作区  ==================== */
   ipcMain.handle(IPC.workspace.list, () => getRepository().listWorkspaces())
 
+  /** ====================  分组  ==================== */
   ipcMain.handle(IPC.group.list, () => getRepository().listGroups())
 
   ipcMain.handle(IPC.group.create, (_event, input: unknown) => {
@@ -27,10 +29,12 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
       title: (title as string | null | undefined) ?? null
     })
   })
+
   ipcMain.handle(IPC.group.expand, (_event, id: string, open: boolean) =>
     getRepository().setGroupOpen(id, open)
   )
 
+  /** ====================  会话  ==================== */
   ipcMain.handle(IPC.conversation.list, () => getRepository().listConversations())
 
   ipcMain.handle(IPC.conversation.create, (_event, groupId: unknown) => {
@@ -40,12 +44,11 @@ export default function registerConversationIpc(ipcMain: Electron.IpcMain): void
     return getRepository().createConversation(groupId)
   })
 
-  // 历史消息来自 LangGraph 的 checkpoint，不再读 hy_message。
-  // 也不提供「追加消息」通道：消息只由图写，渲染层不该能直接往状态里塞。
-  ipcMain.handle(IPC.conversation.message.list, (_event, conversationId: string) =>
-    getHistoryMessage(conversationId)
-  )
   ipcMain.handle(IPC.conversation.info, (_event, conversationId: string) =>
     getRepository().getConversation(conversationId)
+  )
+  /** ====================  消息  ==================== */
+  ipcMain.handle(IPC.message.list, (_event, conversationId: string) =>
+    getHistoryMessage(conversationId)
   )
 }
