@@ -44,18 +44,20 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
       // 设置中断信号
       const controller = new AbortController()
       running.set(conversationId, controller)
-
-      console.log(`src/main/ipc/impl/agent.ts:`, conversationId, message)
-      await sendMessage({
-        conversationId,
-        message,
-        /** 消息ID,也是轮ID */
-        messageId: randomUUID(),
-        emit: broadcast,
-        signal: controller.signal
-      })
-
-      return { status: 'sent' }
+      // 发送消息
+      try {
+        await sendMessage({
+          conversationId,
+          message,
+          /** 消息ID,也是轮ID */
+          messageId: randomUUID(),
+          emit: broadcast,
+          signal: controller.signal
+        })
+        return { status: 'sent' }
+      } finally {
+        running.delete(conversationId)
+      }
     }
   )
 

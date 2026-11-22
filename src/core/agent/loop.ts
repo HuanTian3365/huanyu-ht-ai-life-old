@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { AIMessage } from '@langchain/core/messages'
-import type { BaseMessage, ToolMessage } from '@langchain/core/messages'
+import type { BaseMessage } from '@langchain/core/messages'
 import { parseContent, parseReasoning } from '@core/utils/parseStream'
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
@@ -44,6 +44,20 @@ export async function sendMessage({
   const debugLog = createDebugLog(conversationId)
   // 启动轮
   emitter.turnStart(messageId, message)
+
+  /** ====================  巴拉巴拉一大堆,不知道干啥用,回头整理  ==================== */
+  // 当前这次模型调用的 id（= chunk.id）：给块定位，也用来判断「换调用了」
+  let callId: string | undefined
+  /** 这次调用的用量：只在收尾 chunk 上有，攒着给 assistant-end */
+  let callUsage: MessageUsage | undefined
+  /** 本次调用已流出的内容：只给「中断补写」用，换调用时清空 */
+  let reply = ''
+  let reasoning = ''
+  /** 本次调用是否已经开过思考块 / 正文块 */
+  let reasoningStarted = false
+  let assistantStarted = false
+  /** 已经发过 tool-args 的调用 id（messages 流和 updates 里可能各出现一次） */
+  const toolArgsSent = new Set<string>()
 
   try {
     // messages:流式数据(token) updates:每一步产生的节点
@@ -111,19 +125,7 @@ export async function sendMessage({
     emitter.turnEnd(messageId, 'aborted')
   }
 
-  // 当前这次模型调用的 id（= chunk.id）：给块定位，也用来判断「换调用了」
-  let callId: string | undefined
-  /** 这次调用的用量：只在收尾 chunk 上有，攒着给 assistant-end */
-  let callUsage: MessageUsage | undefined
-  /** 本次调用已流出的内容：只给「中断补写」用，换调用时清空 */
-  let reply = ''
-  let reasoning = ''
-  /** 本次调用是否已经开过思考块 / 正文块 */
-  let reasoningStarted = false
-  let assistantStarted = false
-  /** 已经发过 tool-args 的调用 id（messages 流和 updates 里可能各出现一次） */
-  const toolArgsSent = new Set<string>()
-
+  /** ====================  巴拉巴拉一大堆,不知道干啥用,回头整理  ==================== */
   // 流式数据处理
   function emitMessageEvent(payload: unknown): void {
     const [messageChunk] = payload as [BaseMessage | undefined, unknown]

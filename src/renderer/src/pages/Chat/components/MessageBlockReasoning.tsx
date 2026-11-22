@@ -40,7 +40,7 @@ export default function MessageBlockReasoning({ context }: Props): React.JSX.Ele
             <TraceTitle className="">思考 - {header} </TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent className="whitespace-pre-wrap text-sm">
+        <TraceCollapsibleContent className="text-sm [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
           <Markdown remarkPlugins={[remarkGfm]}>{context.content}</Markdown>
         </TraceCollapsibleContent>
       </TraceCollapsible>

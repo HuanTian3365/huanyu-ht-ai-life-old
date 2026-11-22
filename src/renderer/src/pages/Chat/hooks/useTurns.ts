@@ -1,6 +1,6 @@
 import { agentApi, conversationApi } from '@renderer/lib/ipc'
 import { useEffect, useRef, useState } from 'react'
-import type { TurnMessage } from '@shared/types/newMessages'
+import type { ContentBlock, TurnMessage } from '@shared/types/newMessages'
 import { MessageEventSend } from '@shared/types/newMessageService'
 import { AgentEvent } from '@shared/types/newEvent'
 
@@ -120,6 +120,8 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
     } catch {
       // 发送失败,模型会自动落一条错误消息,这里不用管
       return false
+    } finally {
+      setIsSending(false)
     }
   }
   /** 中断消息 */
@@ -141,6 +143,7 @@ function turnEventHandler(
   /** 接收到的事件 */
   event: AgentEvent
 ): TurnMessage[] {
+  console.log(event)
   switch (event.type) {
     case 'turn-start': {
       const at = turns.findIndex((turn) => turn.id === event.turn.id)
@@ -149,7 +152,92 @@ function turnEventHandler(
       // 已经存在（历史里已拉回来 / 快照重复投递）：只把它标成正在跑，别动已有的 items
       return turns.map((turn, index) => (index === at ? { ...turn, status: 'running' } : turn))
     }
+    case 'turn-end':
+      return patchTurn(turns, event.turnId, (turn) => ({
+        ...turn,
+        status: event.status,
+        usage: event.usage ?? turn.usage,
+        endTime: event.endTime ?? Date.now()
+      }))
+
+    case 'block-add':
+      return patchTurn(turns, event.turnId, (turn) => ({
+        ...turn,
+        items: [...turn.items, event.block]
+      }))
+
+    case 'reasoning-start':
+      return patchTurn(turns, event.turnId, (turn) => ({
+        ...turn,
+        items: [
+          ...turn.items,
+          { type: 'reasoning', id: event.blockId, content: '', status: 'running' }
+        ]
+      }))
+
+    case 'reasoning-delta':
+      return patchBlock(turns, event.turnId, event.blockId, (block) =>
+        block.type === 'reasoning' ? { ...block, content: block.content + event.text } : block
+      )
+
+    case 'reasoning-end':
+      return patchBlock(turns, event.turnId, event.blockId, (block) =>
+        block.type === 'reasoning' ? { ...block, status: 'done' } : block
+      )
+
+    case 'assistant-start':
+      return patchTurn(turns, event.turnId, (turn) => {
+        // 同一 blockId 的思考块并进助手块
+        const at = turn.items.findIndex((b) => b.id === event.blockId)
+        const hit = at === -1 ? undefined : turn.items[at]
+        if (hit?.type === 'reasoning') {
+          const items = turn.items.filter((_, i) => i !== at)
+          return {
+            ...turn,
+            items: [...items, { type: 'assistant', id: event.blockId, content: '', reasoning: hit }]
+          }
+        }
+        return {
+          ...turn,
+          items: [...turn.items, { type: 'assistant', id: event.blockId, content: '' }]
+        }
+      })
+
+    case 'assistant-delta':
+      return patchBlock(turns, event.turnId, event.blockId, (block) =>
+        block.type === 'assistant' ? { ...block, content: block.content + event.text } : block
+      )
+
+    case 'assistant-end':
+      // MAssistant 没有状态字段，这里只把用量记到轮上
+      return patchTurn(turns, event.turnId, (turn) => ({
+        ...turn,
+        usage: event.usage ?? turn.usage
+      }))
+
     default:
       return turns
   }
+}
+
+function patchTurn(
+  turns: TurnMessage[],
+  turnId: string,
+  fn: (turn: TurnMessage) => TurnMessage
+): TurnMessage[] {
+  const at = turns.findIndex((turn) => turn.id === turnId)
+  if (at === -1) return turns
+  return turns.map((turn, index) => (index === at ? fn(turn) : turn))
+}
+
+function patchBlock(
+  turns: TurnMessage[],
+  turnId: string,
+  blockId: string,
+  fn: (block: ContentBlock) => ContentBlock
+): TurnMessage[] {
+  return patchTurn(turns, turnId, (turn) => ({
+    ...turn,
+    items: turn.items.map((block) => (block.id === blockId ? fn(block) : block))
+  }))
 }

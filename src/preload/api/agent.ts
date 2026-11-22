@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron'
-import { IPC } from '../../shared/ipc'
-import type { ActiveStream, QueueItem, SendResult } from '../../shared/types/agents'
+import { IPC } from '@shared/ipc'
+import type { ActiveStream, QueueItem, SendResult } from '@shared/types/agents'
 import { MessageEventSend } from '@shared/types/newMessageService'
 import { AgentEvent } from '@shared/types/newEvent'
 
