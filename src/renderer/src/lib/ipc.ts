@@ -7,8 +7,8 @@
  * 渲染层没有追加入口。
  */
 
-import type { AgentEvent } from '@shared/types/agents'
 import { CreateGroupInput } from '@shared/types/conversationRealize'
+import { AgentEvent } from '@shared/types/newEvent'
 import { MessageEventSend } from '@shared/types/newMessageService'
 
 export const conversationApi = {

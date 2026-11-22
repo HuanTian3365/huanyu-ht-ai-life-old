@@ -47,6 +47,12 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
       const text = parseContent(msg.content)
       const reasoning = parseReasoning(msg)
       const toolCalls = ai.tool_calls ?? []
+      // 会话是否被中断,中断的话视为此轮被中断
+      const aborted = msg.additional_kwargs?.status === 'aborted'
+      if (aborted) {
+        const turn = currentTurn()
+        if (turn !== undefined) turn.status = 'aborted'
+      }
 
       if (text !== '') {
         insertTurn({

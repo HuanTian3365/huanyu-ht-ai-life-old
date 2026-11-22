@@ -1,37 +1,118 @@
-import { MessageStatus, MUser } from './newMessages'
-
+import { QueueItem } from './agents'
+import { ContentBlock, MessageUsage, TurnMessage } from './newMessages'
 /** Agent事件 */
-export type AgentEvent = AEUserMessage | AELoopStart | AELoopEnd
+export type AgentEvent =
+  | AETurnStart
+  | AETurnEnd
+  | AEReasoningStart
+  | AEReasoningDelta
+  | AEReasoningEnd
+  | AEAssistantStart
+  | AEAssistantDelta
+  | AEAssistantEnd
+  | AEToolStart
+  | AEToolArgs
+  | AEToolEnd
+  | AEBlockAdd
+  | AEQueue
+  | AETitle
 
-/** ====================  AgentEvent  ==================== */
-/** 用户发送消息成功
- *
- * 用户发送的消息处理完成,通知界面渲染用户消息
- */
-interface AEUserMessage {
-  type: 'user-message'
+/** ====================  事件实现  ==================== */
+// 公共实现
+interface AEBlockBase {
+  /** 会话ID */
   conversationId: string
-  message: MUser
+  /** 轮ID(用户消息id) */
+  turnId: string
+  /** AI 消息用chunk.id,工具用tool_call_id */
+  blockId: string
 }
 
-/** 模型开始调用
- *
- * 声明已经开始调用模型,模型正在运行中
- */
-interface AELoopStart {
-  type: 'loop-start'
+/** 启动轮 */
+export interface AETurnStart {
+  type: 'turn-start'
   conversationId: string
-  /** 模型状态,这里必须为running */
-  status: MessageStatus
+  /** 用户消息id作为根id,user必填,items空数组,status=running */
+  turn: TurnMessage
+}
+/** 结束轮 */
+export interface AETurnEnd {
+  type: 'turn-end'
+  conversationId: string
+  /** 轮ID(用户消息id) */
+  turnId: string
+  /** running 不会出现在 end 里 */
+  status: 'done' | 'aborted'
+  usage?: MessageUsage
+  endTime?: number
 }
 
-/** 模型结束调用
- *
- * 模型调用完成,通知界面整合块
- */
-interface AELoopEnd {
-  type: 'loop-end'
+/** 开始思考 */
+export interface AEReasoningStart extends AEBlockBase {
+  type: 'reasoning-start'
+}
+/** 思考中 */
+export interface AEReasoningDelta extends AEBlockBase {
+  type: 'reasoning-delta'
+  text: string
+}
+/** 思考结束 */
+export interface AEReasoningEnd extends AEBlockBase {
+  type: 'reasoning-end'
+}
+
+/** 开始回复 */
+export interface AEAssistantStart extends AEBlockBase {
+  type: 'assistant-start'
+}
+/** 回复中 */
+export interface AEAssistantDelta extends AEBlockBase {
+  type: 'assistant-delta'
+  text: string
+}
+/** 回复结束 */
+export interface AEAssistantEnd extends AEBlockBase {
+  type: 'assistant-end'
+  usage?: MessageUsage // 这次模型调用的用量
+  modelName?: string
+  modelProvider?: string
+}
+
+/** 开始调用工具 */
+export interface AEToolStart extends AEBlockBase {
+  type: 'tool-start'
+  name: string
+}
+/** 工具传参 */
+export interface AEToolArgs extends AEBlockBase {
+  type: 'tool-args'
+  args: Record<string, unknown> | null
+}
+/** 工具结果 */
+export interface AEToolEnd extends AEBlockBase {
+  type: 'tool-end'
+  status: 'done' | 'error'
+  result: string
+}
+
+/** 一次性块,应对一些特殊消息 */
+export interface AEBlockAdd {
+  type: 'block-add'
   conversationId: string
-  /** 模型状态,这里必须为非running */
-  status: MessageStatus
+  turnId: string
+  block: ContentBlock
+}
+
+/** 队列消息 */
+export interface AEQueue {
+  type: 'queue'
+  conversationId: string
+  queue: QueueItem[]
+}
+
+/** 更新标题 */
+export interface AETitle {
+  type: 'title'
+  conversationId: string
+  title: string
 }

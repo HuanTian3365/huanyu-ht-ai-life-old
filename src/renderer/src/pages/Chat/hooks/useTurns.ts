@@ -2,6 +2,7 @@ import { agentApi, conversationApi } from '@renderer/lib/ipc'
 import { useEffect, useRef, useState } from 'react'
 import type { TurnMessage } from '@shared/types/newMessages'
 import { MessageEventSend } from '@shared/types/newMessageService'
+import { AgentEvent } from '@shared/types/newEvent'
 
 export interface UseTurnsResult {
   /** 当前对话的历史轮 */
@@ -88,6 +89,21 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
     }
   }, [conversationId])
 
+  /**
+   * 订阅来着core侧发送的AgentEvent消息
+   */
+  useEffect(() => {
+    const off = agentApi.onEvent((event) => {
+      // 忽略其他会话消息
+      if (event.conversationId !== conversationId) return
+      // 将当前消息列表和事件消息交给事件处理器
+      setTurns((prev) => turnEventHandler(prev, event))
+      if (event.type === 'turn-start') setIsReplying(true)
+      if (event.type === 'turn-end') setIsReplying(false)
+    })
+    return off
+  }, [conversationId])
+
   /** 发送消息 */
   async function send(message: MessageEventSend): Promise<boolean> {
     // 初始化
@@ -113,4 +129,27 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
   }
 
   return { turns, title, isLoading, isSending, isReplying, error, send, abort }
+}
+/**
+ * 事件处理器
+ *
+ * TODO: title事件
+ */
+function turnEventHandler(
+  /** 当前消息列表 */
+  turns: TurnMessage[],
+  /** 接收到的事件 */
+  event: AgentEvent
+): TurnMessage[] {
+  switch (event.type) {
+    case 'turn-start': {
+      const at = turns.findIndex((turn) => turn.id === event.turn.id)
+      // 首次见到：直接追加（新的一轮）
+      if (at === -1) return [...turns, event.turn]
+      // 已经存在（历史里已拉回来 / 快照重复投递）：只把它标成正在跑，别动已有的 items
+      return turns.map((turn, index) => (index === at ? { ...turn, status: 'running' } : turn))
+    }
+    default:
+      return turns
+  }
 }

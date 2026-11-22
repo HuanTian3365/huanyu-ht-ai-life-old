@@ -129,6 +129,7 @@
 | `03.TODO-发起-消息排队.md` | 发起 | 生成中再次发送走 `onQueue` 空实现、输入被吞；排队是既定方向但未实现。后期需定：队列放渲染层还是 main Inbox、`agent:send` 生成中改入队而非抛错、三态 UI、队列是否进快照、跨轮行为 |
 | `04.TODO-发起-对话期间报错处理.md` | 发起 | 报错提示未分级：并发拒绝被当错误弹红字、模型失败时气泡 error block 与顶部红字双重提示。后期按来源分流（与 `03` 同批设计，排队上线后「被拒绝」这类错误应消失） |
 | `05.BUG-完成-反复读文件时模型只思考不回复.md` | 完成 | **已修**：`blank` 兜底（不再落空气泡，改 error 说明）+ 思考收集（`extractReasoningDelta` → `reasoning` block，前端折叠展示）+ `log/log.txt` 记录原始输出便于排查。剩余「模型只思考不回复」属 provider 行为，非本侧可修 |
+| `06.TODO-发起-事件体系接入前的四条约束.md` | 发起 | 新事件体系（轮级 + 块级事件）接入前必须处理的四条：①工具步骤的 `usage` 无处落（`reasoning-end` 要带 usage）②中断/报错时工具块收不了尾、且 `tool_calls` 无响应会 400（要补 `ToolMessage(status:'error')`）③`MAssistant` 无 status、缺「还在流」信号（reducer 内部 `streaming` 标记）④`turn-end` 缺兜底收尾（残留 `running` 块置终态）。详见文件 |
 
 ### 4.4 `docs/调研/` —— 一般不用看
 

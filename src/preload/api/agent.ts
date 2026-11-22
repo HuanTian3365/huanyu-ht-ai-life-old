@@ -1,7 +1,8 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
-import type { AgentEvent, ActiveStream, QueueItem, SendResult } from '../../shared/types/agents'
+import type { ActiveStream, QueueItem, SendResult } from '../../shared/types/agents'
 import { MessageEventSend } from '@shared/types/newMessageService'
+import { AgentEvent } from '@shared/types/newEvent'
 
 const agentApi = {
   // to main -> 发送对话
