@@ -24,10 +24,8 @@ export default function MessageBlockReasoning({ context }: Props): React.JSX.Ele
   const header = (context.status === 'running' ? lines.at(-1) : lines.at(0)) ?? ''
 
   /** 获取思考内容状态 */
-  function getStatus(): 'running' | 'pending' | 'error' | undefined {
+  function getStatus(): 'running' | undefined {
     if (context.status === 'running') return 'running'
-    else if (context.status === 'aborted') return 'pending'
-    else if (context.status === 'error') return 'error'
     else return undefined
   }
 

@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { tool } from '@langchain/core/tools'
+import type { ToolMessage } from '@langchain/core/messages'
+import { tool, type ToolRuntime } from '@langchain/core/tools'
 import { z } from 'zod'
+import { toolError } from './error'
 
 /**
  * 执行 PowerShell 命令。
@@ -95,7 +97,8 @@ function startJob(
   const append = (chunk: Buffer): void => {
     job.output += chunk.toString('utf8')
     // 后台任务可能跑很久，边收边丢旧内容，别让内存一路涨
-    if (job.output.length > MAX_OUTPUT_CHARS * 4) job.output = job.output.slice(-MAX_OUTPUT_CHARS * 2)
+    if (job.output.length > MAX_OUTPUT_CHARS * 4)
+      job.output = job.output.slice(-MAX_OUTPUT_CHARS * 2)
   }
   child.stdout.on('data', append)
   child.stderr.on('data', append)
@@ -141,16 +144,28 @@ function describeJob(job: ShellJob): string {
 }
 
 export const pwshTool = tool(
-  async ({ command, timeoutMs, background, jobId }): Promise<string> => {
+  async (
+    { command, timeoutMs, background, jobId },
+    runtime: ToolRuntime
+  ): Promise<string | ToolMessage> => {
     // 取后台任务的进展
     if (jobId !== undefined && jobId !== '') {
       const job = jobs.get(jobId)
-      if (job === undefined) return `没有这个后台任务：${jobId}（应用重启后任务记录会清空）`
+      if (job === undefined) {
+        return toolError(runtime, `没有这个后台任务：${jobId}（应用重启后任务记录会清空）`)
+      }
+      // 任务失败或超时：内容照给，但状态标成 error
+      if (job.status === 'failed' || job.status === 'killed') {
+        return toolError(runtime, describeJob(job))
+      }
       return describeJob(job)
     }
 
     if (command === undefined || command.trim() === '') {
-      return '需要 command（要执行的 PowerShell 命令），或者 jobId（取某个后台任务的输出）'
+      return toolError(
+        runtime,
+        '需要 command（要执行的 PowerShell 命令），或者 jobId（取某个后台任务的输出）'
+      )
     }
 
     const timeout = timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -159,7 +174,7 @@ export const pwshTool = tool(
     try {
       shell = await resolveShell()
     } catch (err) {
-      return err instanceof Error ? err.message : String(err)
+      return toolError(runtime, err instanceof Error ? err.message : String(err))
     }
 
     const { job, done } = startJob(shell, command, timeout)
@@ -172,6 +187,10 @@ export const pwshTool = tool(
     }
 
     const finished = await done
+    // 非零退出码 / 超时被终止都算这次调用失败，但输出照旧给模型看
+    if (finished.status === 'failed' || finished.status === 'killed') {
+      return toolError(runtime, describeJob(finished))
+    }
     return describeJob(finished)
   },
   {

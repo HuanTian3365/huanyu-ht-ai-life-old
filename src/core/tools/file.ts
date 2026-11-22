@@ -1,13 +1,16 @@
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { tool } from '@langchain/core/tools'
+import type { ToolMessage } from '@langchain/core/messages'
+import { tool, type ToolRuntime } from '@langchain/core/tools'
 import { z } from 'zod'
+import { toolError } from './error'
 
 /**
  * 文件系统类工具：读 / 写 / 局部替换 / 按名字找 / 按内容找。
  *
- * 所有这些工具**不抛异常**：出错把原因当文本返回，模型自己会纠正（换个路径、缩小范围）。
- * 抛出去会中断整轮对话，比拿到一句「读取失败：ENOENT」糟糕得多。
+ * 所有工具**不抛异常**：文件不存在、路径写错、旧文本找不到都属于可预期的操作失败，
+ * 抛出去会让整轮对话断掉。失败时返回 error 状态的 ToolMessage——只返回字符串的话，
+ * ToolNode 会把它记成 success，数据库里就看不出这次调用失败了。
  */
 
 /** 工具里的相对路径一律按项目根（进程工作目录）解析 */
@@ -92,8 +95,11 @@ function toDisplayPath(abs: string): string {
   return relative(process.cwd(), abs).split(sep).join('/')
 }
 
+/** 单文件读取结果：成功带正文，失败带原因 */
+type ReadResult = { text: string } | { error: string }
+
 /** 读文件：带行号返回，大文件分段 */
-async function readOne(path: string, offset?: number, limit?: number): Promise<string> {
+async function readOne(path: string, offset?: number, limit?: number): Promise<ReadResult> {
   const target = resolveToolPath(path)
   try {
     const text = await readFile(target, 'utf8')
@@ -102,32 +108,48 @@ async function readOne(path: string, offset?: number, limit?: number): Promise<s
     const slice = lines.slice(start, start + (limit ?? MAX_READ_LINES))
 
     if (slice.length === 0) {
-      return `（文件共 ${lines.length} 行，offset=${offset ?? 1} 已经超出末尾）`
+      return { text: `（文件共 ${lines.length} 行，offset=${offset ?? 1} 已经超出末尾）` }
     }
 
     const numbered = slice.map((line, i) => `${start + i + 1}| ${line}`).join('\n')
     const rest = lines.length - start - slice.length
-    if (rest <= 0) return numbered
-    return `${numbered}\n\n……（共 ${lines.length} 行，后面还有 ${rest} 行，用 offset=${start + slice.length + 1} 继续读）`
+    if (rest <= 0) return { text: numbered }
+    return {
+      text: `${numbered}\n\n……（共 ${lines.length} 行，后面还有 ${rest} 行，用 offset=${start + slice.length + 1} 继续读）`
+    }
   } catch (err) {
-    return `读取失败：${err instanceof Error ? err.message : String(err)}`
+    return { error: err instanceof Error ? err.message : String(err) }
   }
 }
 
 /** 读文件：一次可以读多个，读项目时不必一个文件一次调用 */
 export const readTool = tool(
-  async ({ path, paths, offset, limit }): Promise<string> => {
+  async ({ path, paths, offset, limit }, runtime: ToolRuntime): Promise<string | ToolMessage> => {
     const targets = [...(path === undefined ? [] : [path]), ...(paths ?? [])]
-    if (targets.length === 0) return '需要 path（一个文件）或 paths（多个文件）'
+    if (targets.length === 0) return toolError(runtime, '需要 path（一个文件）或 paths（多个文件）')
 
-    if (targets.length === 1) return readOne(targets[0], offset, limit)
+    const first = targets[0]
+    if (targets.length === 1 && first !== undefined) {
+      const single = await readOne(first, offset, limit)
+      if ('error' in single) return toolError(runtime, `读取失败：${single.error}`)
+      return single.text
+    }
 
     const chunks: string[] = []
+    const failures: string[] = []
     for (const target of targets.slice(0, MAX_BATCH_FILES)) {
-      chunks.push(`=== ${target} ===\n${await readOne(target, offset, limit)}`)
+      const result = await readOne(target, offset, limit)
+      if ('error' in result) {
+        failures.push(`- ${target}：${result.error}`)
+        continue
+      }
+      chunks.push(`=== ${target} ===\n${result.text}`)
     }
     if (targets.length > MAX_BATCH_FILES) {
       chunks.push(`（一次最多读 ${MAX_BATCH_FILES} 个文件，剩下的再发一次）`)
+    }
+    if (failures.length > 0) {
+      return toolError(runtime, [`读取失败 ${failures.length} 个文件：`, ...failures].join('\n'))
     }
     return chunks.join('\n\n')
   },
@@ -146,14 +168,14 @@ export const readTool = tool(
 
 /** 整篇写入，父目录不存在会自动建 */
 export const writeTool = tool(
-  async ({ path, content }): Promise<string> => {
+  async ({ path, content }, runtime: ToolRuntime): Promise<string | ToolMessage> => {
     const target = resolveToolPath(path)
     try {
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, content, 'utf8')
       return `已写入 ${toDisplayPath(target)}（${content.length} 字符）`
     } catch (err) {
-      return `写入失败：${err instanceof Error ? err.message : String(err)}`
+      return toolError(runtime, `写入失败：${err instanceof Error ? err.message : String(err)}`)
     }
   },
   {
@@ -169,25 +191,36 @@ export const writeTool = tool(
 
 /** 局部替换：默认要求 oldString 在文件里唯一出现 */
 export const editTool = tool(
-  async ({ path, oldString, newString, replaceAll }): Promise<string> => {
+  async (
+    { path, oldString, newString, replaceAll },
+    runtime: ToolRuntime
+  ): Promise<string | ToolMessage> => {
     const target = resolveToolPath(path)
     try {
       const text = await readFile(target, 'utf8')
       const occurrences = text.split(oldString).length - 1
 
       if (occurrences === 0) {
-        return '没有替换：oldString 在文件里找不到。先把要改的原文读出来，逐字照抄（包括缩进和空行）'
+        return toolError(
+          runtime,
+          '没有替换：oldString 在文件里找不到。先把要改的原文读出来，逐字照抄（包括缩进和空行）'
+        )
       }
       if (occurrences > 1 && replaceAll !== true) {
-        return `没有替换：oldString 在文件里出现了 ${occurrences} 次，无法确定改哪一处。把上下文写长一点，或者设 replaceAll=true 全改`
+        return toolError(
+          runtime,
+          `没有替换：oldString 在文件里出现了 ${occurrences} 次，无法确定改哪一处。把上下文写长一点，或者设 replaceAll=true 全改`
+        )
       }
 
       const next =
-        replaceAll === true ? text.split(oldString).join(newString) : text.replace(oldString, newString)
+        replaceAll === true
+          ? text.split(oldString).join(newString)
+          : text.replace(oldString, newString)
       await writeFile(target, next, 'utf8')
       return `已替换 ${replaceAll === true ? occurrences : 1} 处：${toDisplayPath(target)}`
     } catch (err) {
-      return `替换失败：${err instanceof Error ? err.message : String(err)}`
+      return toolError(runtime, `替换失败：${err instanceof Error ? err.message : String(err)}`)
     }
   },
   {
@@ -198,7 +231,10 @@ export const editTool = tool(
       path: z.string().describe('文件路径，绝对路径或相对项目根'),
       oldString: z.string().min(1).describe('要被替换掉的原文，必须逐字一致'),
       newString: z.string().describe('替换成什么'),
-      replaceAll: z.boolean().optional().describe('true = 把出现的每一处都换掉，默认只换唯一的那一处')
+      replaceAll: z
+        .boolean()
+        .optional()
+        .describe('true = 把出现的每一处都换掉，默认只换唯一的那一处')
     })
   }
 )
@@ -231,17 +267,17 @@ export const globTool = tool(
 
 /** 按内容搜 */
 export const grepTool = tool(
-  async ({ pattern, path, include }): Promise<string> => {
+  async ({ pattern, path, include }, runtime: ToolRuntime): Promise<string | ToolMessage> => {
     let regex: RegExp
     try {
       regex = new RegExp(pattern)
     } catch (err) {
-      return `正则不合法：${err instanceof Error ? err.message : String(err)}`
+      return toolError(runtime, `正则不合法：${err instanceof Error ? err.message : String(err)}`)
     }
 
     const root = resolveToolPath(path ?? '.')
     const rootStat = await stat(root).catch(() => null)
-    if (rootStat === null) return `路径不存在：${path ?? '.'}`
+    if (rootStat === null) return toolError(runtime, `路径不存在：${path ?? '.'}`)
 
     const files = rootStat.isFile() ? [root] : await collectFiles(root, MAX_LIST_ENTRIES * 5)
     const includeRegex = include === undefined ? null : globToRegExp(include)

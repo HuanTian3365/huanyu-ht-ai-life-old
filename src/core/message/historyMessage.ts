@@ -56,8 +56,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           // 没有思考就不带这个字段
           ...(reasoning === ''
             ? {}
-            : { reasoning: { id, type: 'reasoning', content: reasoning, status: 'done' } }),
-          status: 'done'
+            : { reasoning: { id, type: 'reasoning', content: reasoning, status: 'done' } })
         })
       } else if (reasoning !== '') {
         // 有思考,没正文,思考单独成块
@@ -82,8 +81,8 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           description: '',
           args: (call.args ?? null) as Record<string, unknown> | null,
           result: null,
-          status: 'running'
-        })
+          status: 'done'
+        } as MTool)
       })
       return
     }
@@ -91,6 +90,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
     /** ====================  工具结果:按tool_call_id填回对应的块  ==================== */
     if (msg.type === 'tool') {
       const toolMessage = msg as ToolMessage
+      console.log(toolMessage)
       const target = findToolBlock(toolMessage.tool_call_id)
       if (target !== undefined) {
         target.result = parseContent(toolMessage.content)

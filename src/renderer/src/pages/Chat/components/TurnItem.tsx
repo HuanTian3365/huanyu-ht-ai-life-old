@@ -29,6 +29,7 @@ export default function TurnItem({ turn }: Props): React.JSX.Element {
           ))}
         </div>
       )}
+      {turn.status == 'aborted' && <div>Ciallo is aborted</div>}
     </div>
   )
 }

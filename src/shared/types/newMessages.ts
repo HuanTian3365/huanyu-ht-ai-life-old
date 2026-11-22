@@ -1,12 +1,3 @@
-/**
- * 消息状态
- *
- * 运行中|运行结束|被中断|出错
- *
- * 可用于各种地方:回复,工具调用,思考等
- */
-export type MessageStatus = 'running' | 'done' | 'aborted' | 'error'
-
 /** 消息格式 */
 export type ContentBlock = MUser | MAssistant | MReasoning | MTool | MError | MUnknown | MSystem
 
@@ -23,7 +14,7 @@ export interface TurnMessage {
   /** 本轮回复的消息 */
   items: ContentBlock[]
   /** 本轮轮状态 */
-  status: MessageStatus
+  status: 'running' | 'done' | 'aborted'
   /** 本轮用量 */
   usage?: MessageUsage
   /** 开始时间:agent开始执行时间 */
@@ -75,8 +66,6 @@ export interface MAssistant {
   modelName?: string
   /** 模型供应商 */
   modelProvider?: string
-  /** 消息状态 */
-  status: MessageStatus
 }
 
 /** 思考消息内容 */
@@ -87,7 +76,7 @@ export interface MReasoning {
   /** 思考内容 */
   content: string
   /** 消息状态 */
-  status: MessageStatus
+  status: 'running' | 'done'
 }
 
 /** 工具消息内容
@@ -109,7 +98,7 @@ export interface MTool {
   /** 工具返回的文本,还没跑完是null */
   result: string | null
   /** 工具状态 */
-  status: MessageStatus
+  status: 'running' | 'done' | 'error'
 }
 
 /** 错误消息内容 */
