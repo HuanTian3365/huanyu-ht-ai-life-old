@@ -25,7 +25,7 @@ export default function TurnItem({ turn }: Props): React.JSX.Element {
       {turn.items.length > 0 && (
         <div className="flex flex-col gap-2">
           {turn.items.map((block, index) => (
-            <GetTurnBlock block={block} key={`${block.type}-${index}`} />
+            <TurnBlock block={block} key={`${block.type}-${index}`} />
           ))}
         </div>
       )}
@@ -34,9 +34,9 @@ export default function TurnItem({ turn }: Props): React.JSX.Element {
 }
 
 /**
- * 获取Assistant消息轮的组件内容
+ * 轮内的一个块：按块类型挑对应的展示组件
  */
-function GetTurnBlock({ block }: { block: ContentBlock }): React.JSX.Element | null {
+function TurnBlock({ block }: { block: ContentBlock }): React.JSX.Element | null {
   switch (block.type) {
     /** 用户插入消息 */
     case 'user':

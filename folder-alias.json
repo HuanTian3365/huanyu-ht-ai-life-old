@@ -220,5 +220,17 @@
     },
     "src/renderer/src/pages/Chat/components/MessageBlockUser.tsx": {
         "description": "用户消息"
+    },
+    "src/renderer/src/pages/Chat/components/TurnItem.tsx": {
+        "description": "单论消息内容"
+    },
+    "src/renderer/src/pages/Chat/components/TurnList.tsx": {
+        "description": "消息列表"
+    },
+    "src/renderer/src/pages/Chat/components/InputBox.tsx": {
+        "description": "输入框"
+    },
+    "src/renderer/src/pages/Chat/components/InputQueue.tsx": {
+        "description": "发送排队列表"
     }
 }

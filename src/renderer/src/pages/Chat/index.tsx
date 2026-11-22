@@ -2,7 +2,8 @@ import { useParams } from 'react-router'
 import ChatHeader from './components/ChatHeader'
 import TurnList from './components/TurnList'
 import { useTurns } from './hooks/useTurns'
-import { Input } from '@renderer/components/ui/input'
+import InputBox from './components/InputBox'
+import InputQueue from './components/InputQueue'
 
 /**
  * 对话页：现在只做「读历史并回显」。
@@ -23,8 +24,17 @@ export default function ChatIndex(): React.JSX.Element {
       {/* 消息列表 */}
       <div className="flex-1 h-full overflow-hidden">
         <TurnList turns={turns}>
-          {/* 输入框 */}
-          <Input />
+          <div>
+            {/* 排队框 */}
+            <InputQueue />
+            {/* 输入框 */}
+            <InputBox
+              isSending={false}
+              onSend={async () => false}
+              onQueue={() => {}}
+              onInterrupt={() => {}}
+            />
+          </div>
         </TurnList>
       </div>
     </div>
