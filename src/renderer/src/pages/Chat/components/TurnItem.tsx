@@ -1,8 +1,11 @@
-import { Bubble, BubbleContent } from '@renderer/components/ui/bubble'
-import { Message, MessageContent } from '@renderer/components/ui/message'
-import type { TurnMessage } from '@shared/types/newMessages'
-import MessageBlockText from './MessageBlockText'
-import TurnBlock from './TurnBlock'
+import type { ContentBlock, TurnMessage } from '@shared/types/newMessages'
+import MessageBlockUser from './MessageBlockUser'
+import MessageBlockAssistant from './MessageBlockAssistant'
+import MessageBlockReasoning from './MessageBlockReasoning'
+import MessageBlockTool from './MessageBlockTool'
+import MessageBlockUnknown from './MessageBlockUnknown'
+import MessageBlockError from './MessageBlockError'
+import MessageBlockSystem from './MessageBlockSystem'
 
 interface Props {
   turn: TurnMessage
@@ -16,27 +19,47 @@ interface Props {
 export default function TurnItem({ turn }: Props): React.JSX.Element {
   return (
     <div className="flex flex-col gap-3">
-      {/* 发起 */}
-      {turn.user !== null && (
-        <Message align="end">
-          <MessageContent>
-            <Bubble align="end" variant="muted">
-              <BubbleContent>
-                <MessageBlockText text={turn.user.content} role="user" />
-              </BubbleContent>
-            </Bubble>
-          </MessageContent>
-        </Message>
-      )}
-
-      {/* 本轮内容 */}
+      {/* 发送消息 */}
+      {turn.user !== null && <MessageBlockUser context={turn.user} />}
+      {/* 回复消息 */}
       {turn.items.length > 0 && (
         <div className="flex flex-col gap-2">
           {turn.items.map((block, index) => (
-            <TurnBlock key={`${block.type}-${index}`} block={block} />
+            <GetTurnBlock block={block} key={`${block.type}-${index}`} />
           ))}
         </div>
       )}
     </div>
   )
+}
+
+/**
+ * 获取Assistant消息轮的组件内容
+ */
+function GetTurnBlock({ block }: { block: ContentBlock }): React.JSX.Element | null {
+  switch (block.type) {
+    /** 用户插入消息 */
+    case 'user':
+      return <MessageBlockUser context={block} />
+    /** 助手回复消息 */
+    case 'assistant':
+      return <MessageBlockAssistant context={block} />
+    /** 助手思考消息 */
+    case 'reasoning':
+      return <MessageBlockReasoning context={block} />
+    /** 工具调用消息 */
+    case 'tool':
+      return <MessageBlockTool context={block} />
+    /** 系统消息 */
+    case 'system':
+      return <MessageBlockSystem context={block} />
+    /** 错误消息 */
+    case 'error':
+      return <MessageBlockError context={block} />
+    /** 未知消息 */
+    case 'unknown':
+      return <MessageBlockUnknown context={block} />
+    default:
+      return null
+  }
 }

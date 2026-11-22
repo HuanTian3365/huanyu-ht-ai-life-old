@@ -208,5 +208,17 @@
     },
     "src/renderer/src/pages/Chat/components/MessageBlockUnknown.tsx": {
         "description": "未知块兜底"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockTool.tsx": {
+        "description": "工具块"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockAssistant.tsx": {
+        "description": "助手消息"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockSystem.tsx": {
+        "description": "系统消息"
+    },
+    "src/renderer/src/pages/Chat/components/MessageBlockUser.tsx": {
+        "description": "用户消息"
     }
 }

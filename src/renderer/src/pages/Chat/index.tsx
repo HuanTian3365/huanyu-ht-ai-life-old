@@ -2,6 +2,7 @@ import { useParams } from 'react-router'
 import ChatHeader from './components/ChatHeader'
 import TurnList from './components/TurnList'
 import { useTurns } from './hooks/useTurns'
+import { Input } from '@renderer/components/ui/input'
 
 /**
  * 对话页：现在只做「读历史并回显」。
@@ -11,25 +12,20 @@ import { useTurns } from './hooks/useTurns'
  */
 export default function ChatIndex(): React.JSX.Element {
   const { conversationId } = useParams<{ conversationId: string }>()
-  const { turns, title, isLoading, error } = useTurns(conversationId ?? null)
+  const { turns, title } = useTurns(conversationId ?? null)
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden">
+    <div className="w-full h-screen flex flex-col overflow-hidden">
+      {/* 聊天头部 */}
       <div className="border-b border-border px-5 pt-5">
         <ChatHeader title={title} />
       </div>
-
-      <div className="flex-1 overflow-y-auto px-10 py-6">
-        {isLoading && (
-          <div className="py-10 text-center text-sm text-muted-foreground">加载中…</div>
-        )}
-        {!isLoading && error !== null && (
-          <div className="py-10 text-center text-sm text-destructive">{error}</div>
-        )}
-        {!isLoading && error === null && turns.length === 0 && (
-          <div className="py-10 text-center text-sm text-muted-foreground">还没有对话内容</div>
-        )}
-        {!isLoading && error === null && turns.length > 0 && <TurnList turns={turns} />}
+      {/* 消息列表 */}
+      <div className="flex-1 h-full overflow-hidden">
+        <TurnList turns={turns}>
+          {/* 输入框 */}
+          <Input />
+        </TurnList>
       </div>
     </div>
   )

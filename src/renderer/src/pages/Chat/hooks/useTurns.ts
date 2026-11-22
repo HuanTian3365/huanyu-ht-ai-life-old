@@ -24,6 +24,7 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // 切换对话时自动重载消息列表以及当前对话信息
   useEffect(() => {
     let cancelled = false
 

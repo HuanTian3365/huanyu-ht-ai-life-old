@@ -1,5 +1,4 @@
 import { TerminalIcon } from 'lucide-react'
-import type { ContentBlock } from '@shared/types/messages'
 import { CodeBlock, CodeBlockContent } from '@renderer/components/ui/code-block'
 import {
   Trace,
@@ -10,45 +9,57 @@ import {
   TraceTitle,
   TraceCollapsibleContent
 } from '@renderer/components/ui/trace'
+import { MTool } from '@shared/types/newMessages'
 
 interface Props {
-  block: Extract<ContentBlock, { type: 'tool' }>
+  context: MTool
 }
 
 /** 一次工具调用：默认折叠，标题是「工具名(参数)」，点开看返回内容 */
-export default function MessageBlockTool({ block }: Props): React.JSX.Element {
-  const args = block.args === null ? '' : JSON.stringify(block.args, null, 2)
-
+export default function MessageBlockTool({ context }: Props): React.JSX.Element {
+  const argsContent = context.args === null ? '' : JSON.stringify(context.args, null, 2)
+  /** 获取思考内容状态 */
+  function getStatus(): 'running' | 'pending' | 'error' | undefined {
+    if (context.status === 'running') return 'running'
+    else if (context.status === 'aborted') return 'pending'
+    else if (context.status === 'error') return 'error'
+    else return undefined
+  }
   return (
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
-          <TraceLine>
+          <TraceLine status={getStatus()}>
             <TraceIcon>
               <TerminalIcon />
             </TraceIcon>
-            <TraceTitle>{block.name}</TraceTitle>
+            <TraceTitle>
+              调用工具 - {context.name}
+              {context.description && ' : ' + context.description}
+            </TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          {Object.keys(block.args as object).length > 0 && (
+          {context.args != null && Object.keys(context.args).length > 0 && (
             <div>
               输入:
               <CodeBlock size="sm">
                 <CodeBlockContent wrap className="max-h-64">
-                  <pre>{args}</pre>
+                  <pre>{argsContent}</pre>
                 </CodeBlockContent>
               </CodeBlock>
             </div>
           )}
-          <div>
-            输出:
-            <CodeBlock size="sm">
-              <CodeBlockContent wrap className="max-h-64">
-                {block.result}
-              </CodeBlockContent>
-            </CodeBlock>
-          </div>
+          {context.result != null && (
+            <div>
+              输出:
+              <CodeBlock size="sm">
+                <CodeBlockContent wrap className="max-h-64">
+                  {context.result}
+                </CodeBlockContent>
+              </CodeBlock>
+            </div>
+          )}
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>

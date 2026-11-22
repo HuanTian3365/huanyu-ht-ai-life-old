@@ -1,13 +1,14 @@
+import { MError } from '@shared/types/newMessages'
+
 interface Props {
-  source: string
-  message: string
+  context: MError
 }
 
-export default function MessageBlockError({ source, message }: Props): React.JSX.Element {
+export default function MessageBlockError({ context }: Props): React.JSX.Element {
   return (
     <div className="text-sm text-red-600">
       <div>
-        {source}: {message}
+        {context.source}: {context.message}
       </div>
     </div>
   )
