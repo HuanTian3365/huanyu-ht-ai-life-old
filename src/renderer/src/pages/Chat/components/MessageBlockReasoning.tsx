@@ -1,31 +1,49 @@
-import { ChevronRightIcon } from 'lucide-react'
-import { useState } from 'react'
+import { BrainIcon } from 'lucide-react'
+
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger
-} from '@renderer/components/ui/collapsible'
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleTrigger,
+  TraceLine,
+  TraceIcon,
+  TraceTitle,
+  TraceCollapsibleContent
+} from '@renderer/components/ui/trace'
+import { MReasoning } from '@shared/types/newMessages'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 interface Props {
-  text: string
+  context: MReasoning
 }
 
-/** 思考过程：默认折叠，点开看全文 */
-export default function MessageBlockReasoning({ text }: Props): React.JSX.Element {
-  const [open, setOpen] = useState(false)
+/** 思考过程 */
+export default function MessageBlockReasoning({ context }: Props): React.JSX.Element {
+  const lines = context.content.split('\n')
+  /** 头部:思考中实时展示最新一行,否则就是第一行 */
+  const header = (context.status === 'running' ? lines.at(-1) : lines.at(0)) ?? ''
+
+  /** 获取思考内容状态 */
+  function getStatus(): 'running' | undefined {
+    if (context.status === 'running') return 'running'
+    else return undefined
+  }
+
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-        <ChevronRightIcon
-          className={open ? 'size-3 rotate-90 transition-transform' : 'size-3 transition-transform'}
-        />
-        思考过程
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="mt-1 whitespace-pre-wrap border-l-2 border-border pl-2 text-xs leading-relaxed text-muted-foreground">
-          {text}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+    <Trace className="w-full overflow-hidden">
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={getStatus()}>
+            <TraceIcon>
+              <BrainIcon />
+            </TraceIcon>
+            <TraceTitle className="">思考 - {header} </TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="whitespace-pre-wrap text-sm">
+          <Markdown remarkPlugins={[remarkGfm]}>{context.content}</Markdown>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   )
 }

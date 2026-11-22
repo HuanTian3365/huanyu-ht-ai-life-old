@@ -1,325 +1,245 @@
 import { randomUUID } from 'node:crypto'
-import type { AIMessageChunk } from '@langchain/core/messages'
-import type { ToolCall } from '@langchain/core/messages/tool'
-import type { AgentEvent } from '@shared/types/agents'
-import type { ContentBlock, MessageUsage } from '@shared/types/messages'
-import { getRepository } from '@core/db'
-import { getModel } from '@core/llm/model'
-import { buildContext } from '@core/memory/build'
-import { extractText, extractReasoningDelta } from '@core/message/fromLangchain'
-import { toLangchainMessages } from '@core/message/toLangchain'
-import { generateTitle } from './title'
-import { activeTools } from '@core/tools'
-import { executeToolCall } from '@core/tools/execute'
-import { createRepeatGuard } from '@core/tools/repeatGuard'
-import { appendAgentLog } from '@core/log'
-import { maybeCompact } from '@core/memory/compact'
-import { compactionKeepTokens, compactionTriggerTokens, findModelSpec } from '@core/llm/catalog'
-/**
- * 一轮对话：落用户消息 → 反复「调模型 → 执行工具」→ 直到模型不再调工具。
- *
- * 两条硬规则（设计文档 §6）：
- * 1. 先落 assistant 再执行工具——工具跑到一半崩了，也知道发起过什么调用；
- * 2. 每个 tool-call 都必须有一条 tool 消息——provider 缺一条下一次请求直接 400。
- */
+import { AIMessage, HumanMessage } from '@langchain/core/messages'
+import type { BaseMessage, ToolMessage } from '@langchain/core/messages'
+import { parseContent, parseReasoning } from '@core/utils/parseStream'
+import { toChatMessage, toMergedAssistantView } from '@core/utils/mappingMessage'
+import { getChatGraph, setInsertSource, toRunnableConfig } from '@core/graph/chat'
+import type { InsertInput } from '@core/graph/chat'
+import { createDebugLog } from '@core/utils/log'
+import { getConversationTitle } from '../utils/title'
+import { MessageEventSend } from '@shared/types/newMessageService'
+import buildHumanMessage from '@core/message/buildHumanMessage'
+import { debugContent } from '@main/utils/debug'
+import { AgentEvent } from '@shared/types/newEvent'
 
-/**
- * 安全阀。设计上「没有步数上限」，但 C5 的重复调用提醒还没做，
- * 无上限时模型可能绕不出去把应用挂死。
- * TODO(C5): 重复调用提醒落地后删掉它，改用软提醒。
- */
-const SAFETY_MAX_STEPS = 40
-
-export async function sendMessage(
-  conversationId: string,
-  text: string,
-  emit: (event: AgentEvent) => void,
+interface Props {
+  /** 会话ID */
+  conversationId: string
+  /** 发送的消息 */
+  message: MessageEventSend
+  /** 消息ID,main侧生成 */
+  messageId: string
+  /** 回调函数 */
+  emit: (event: AgentEvent) => void
+  /** 是否中断 */
   signal?: AbortSignal
-): Promise<void> {
-  const repo = getRepository()
-
-  /**
-   * 用户是否点了停止。
-   * 必须抽成函数：AbortSignal.aborted 是 readonly，TS 会在第一处判断后
-   * 把它收窄成 false，后面再写 === true 会报「类型没有重叠」。
-   */
+  /** 这一步边界上要插入的消息来源；main 传过来，core 不去碰队列本身 */
+  takeInserts?: () => InsertInput[]
+}
+export async function sendMessage({
+  conversationId,
+  message,
+  messageId,
+  emit,
+  signal
+}: Props): Promise<void> {
+  /** ====================  新的  ==================== */
+  // 模型
+  const graph = getChatGraph()
+  // 配置(框架使用)
+  const config = toRunnableConfig({ threadId: conversationId, signal })
+  // 用户是否中断对话
   const isAborted = (): boolean => signal?.aborted === true
-  // 重复调用计数：每次 sendMessage 新建 → 新的用户消息天然清零
-  const repeatGuard = createRepeatGuard()
+  // 获取历史消息
+  const history = ((await graph.getState(config)).values?.messages ?? []) as BaseMessage[]
+  // 初始化标题 TODO:支持MUser类型
+  getConversationTitle(history.length === 0, conversationId, message.content || '', emit)
+  // 初始化调试日志
+  const debugLog = createDebugLog(conversationId)
+  // 用户输入。这里是「发起」，不带插入标记；插入标记只在真正插进本轮的那条上写
+  const userMessage = buildHumanMessage(message, messageId)
+  // 输出内容
+  let reply = ''
+  // 思考内容
+  let reasoning = ''
+  // 已经推过 tool-start 的调用 id：updates 里同一轮可能重复出现，只推一次
+  const announcedTools = new Set<string>()
 
-  // 1. 落用户消息并回显
-  const userMessage = await repo.appendMessage(conversationId, {
-    role: 'user',
-    content: [{ type: 'text', text }]
-  })
-  emit({ type: 'user-message', conversationId, message: userMessage })
-
-  // 2. 首轮：截断标题先顶上，模型跑完再异步覆盖
-  const isFirstTurn = (await repo.listMessages(conversationId)).length === 1
-  if (isFirstTurn) {
-    const fallback = text.replace(/\s+/g, ' ').trim().slice(0, 20)
-    if (fallback.length > 0) {
-      await repo.updateConversationTitle(conversationId, fallback)
-      emit({ type: 'title', conversationId, title: fallback })
-    }
-  }
-
-  // 3. 工具与模型：每次请求现取，热插拔下一轮生效
-  const tools = activeTools()
-  const model = await getModel()
-  // bindTools 在 BaseChatModel 上是可选成员，必须先判存在
-  const bound = tools.length > 0 && model.bindTools !== undefined ? model.bindTools(tools) : model
-
-  /**
-   * 当前这一步的中间状态。
-   * 放对象里而不是 let 变量：catch 需要读它，而 let 变量会被
-   * no-useless-assignment 判成「赋值后没有被读」。
-   */
-  const stepState: { messageId?: string; persisted: boolean; partial: string } = {
-    persisted: false,
-    partial: ''
-  }
-
-  /** 每步的原始模型输出，整轮结束后一次性落盘（排查用，见 log.ts） */
-  const rawSteps: unknown[] = []
-  /** 落盘用的错误信息，finally 里要用 */
-  let logError: string | undefined
+  // 界面回推自己的消息
+  emit({ type: 'turn-start', conversationId, message: toChatMessage(userMessage) })
+  // 声明agent开始调用
+  emit({ type: 'assistant-start', conversationId })
 
   try {
-    for (let step = 1; ; step += 1) {
-      // 上一轮已完整落库，这里再停没有半截内容，不落 aborted（否则界面多一个空气泡）
-      if (isAborted()) return
+    // 两种流一起开：messages 给逐字的正文增量；updates 给每个节点的完整产出——
+    // 工具调用与结果只有 updates 里是完整的（流里的 tool_call_chunks 是分片 JSON）
+    const stream = await graph.stream(
+      { messages: [userMessage] },
+      { ...config, streamMode: ['messages', 'updates'], recursionLimit: Infinity }
+    )
 
-      // 每步重读历史，不维护内存数组——工具结果刚落库，这一读就拿到
-      const history = await repo.listMessages(conversationId)
-      // 压力检测：超阈值先压一次（原文不删，只推进 cursor）
-      const spec = findModelSpec(process.env.API_MODEL)
-      let contextSummary: { text: string; cursor: number | null } | undefined
-      if (spec !== undefined) {
-        const outcome = await maybeCompact(
-          conversationId,
-          history,
-          compactionTriggerTokens(spec),
-          compactionKeepTokens(spec)
-        )
-        if (outcome.summary !== null) {
-          contextSummary = { text: outcome.summary, cursor: outcome.cursor }
-        }
-      } else {
-        // 模型没登记：不做压缩，但要留痕，免得「为什么她突然开始忘事」查不出来
-        console.warn(`[compact] 模型 ${process.env.API_MODEL} 不在 catalog 里，跳过压缩`)
+    for await (const item of stream) {
+      // 数组 streamMode 下，每一项是 [模式名, 负载]
+      const [mode, payload] = item as unknown as [string, unknown]
+
+      debugContent(mode, mode === 'messages' ? payload[0] : payload)
+
+      if (mode === 'updates') {
+        emitToolEvents(payload)
+        continue
       }
-      const messages = toLangchainMessages(buildContext(history, contextSummary))
-      const assistantId = randomUUID()
-      stepState.messageId = assistantId
-      stepState.persisted = false
-      stepState.partial = ''
-      emit({ type: 'assistant-start', conversationId, messageId: assistantId })
+      if (mode !== 'messages') continue
 
-      const stream = await bound.stream(messages, { signal })
+      const [messageChunk] = payload as [BaseMessage | undefined, unknown]
+      if (messageChunk === undefined) continue
+      // 工具结果也会从 messages 流里冒出来（role 是 tool）。它的内容已经由 tool-end
+      // 事件推给界面了，这里再当正文拼一遍，就会先显示一段未格式化的原文、
+      // 收尾时又被工具块替换掉——同一份内容出现两次
+      if (messageChunk.getType() === 'tool') continue
+      // 「插入」的消息也会作为完整消息从流里冒出来，界面那边 main 已经单独推过一条；
+      // 这里再当正文拼一遍，会把用户的话塞进助手气泡
+      if (messageChunk.getType() === 'human') continue
 
-      let reply = ''
-      let reasoning = ''
-      let aggregate: AIMessageChunk | undefined
-      let usage: MessageUsage | undefined
+      // 获取思考内容和返回值
+      const think = parseReasoning(messageChunk)
+      const delta = parseContent(messageChunk.content)
 
-      for await (const chunk of stream) {
-        // 累积完整 chunk：流式下工具调用是分片的 tool_call_chunks，拼完才有完整 args
-        aggregate = aggregate === undefined ? chunk : aggregate.concat(chunk)
-        reasoning += extractReasoningDelta(chunk)
-        const delta = extractText(chunk.content)
-        if (delta !== '') {
-          reply += delta
-          emit({ type: 'assistant-delta', conversationId, messageId: assistantId, text: delta })
-        }
-        if (chunk.usage_metadata != null) {
-          usage = {
-            inputTokens: chunk.usage_metadata.input_tokens,
-            outputTokens: chunk.usage_metadata.output_tokens,
-            totalTokens: chunk.usage_metadata.total_tokens
-          }
-        }
+      // 组装输出
+      reasoning += think
+      reply += delta
+
+      // console.debug('\n======\n思考:', reasoning, '\n内容:', reply)
+      // 界面回推：思考和正文分开推，界面才能一边流式显示思考、一边排正文。
+      // 下面两处「测试用」的等待：觉得流式太快就解开注释（毫秒数自己调），不用就注释着
+      if (think !== '') {
+        emit({ type: 'reasoning-delta', conversationId, text: think })
       }
-
-      // 记录这一步的原始输出：provider 原样字段，排查「只思考不回复」这类问题靠它
-      rawSteps.push({
-        step,
-        content: aggregate?.content ?? null,
-        tool_calls: aggregate?.tool_calls ?? [],
-        additional_kwargs: aggregate?.additional_kwargs ?? {},
-        response_metadata: aggregate?.response_metadata ?? {}
-      })
-
-      // 路径 A：流正常结束但用户已点停止 —— 这里有半截内容，要落 aborted
-      if (isAborted()) {
-        await finishAborted(assistantId, reply)
-        return
+      if (delta !== '') {
+        emit({ type: 'assistant-delta', conversationId, text: delta })
       }
-
-      const toolCalls: ToolCall[] = aggregate?.tool_calls ?? []
-
-      // 模型这轮有没有真正产出：思考不算产出
-      const blank = reply.length === 0 && toolCalls.length === 0
-
-      // 组装这条 assistant：思考 → 正文 → 每个调用的 tool-call block
-      const content: ContentBlock[] = []
-      if (reasoning.length > 0) content.push({ type: 'reasoning', text: reasoning })
-      if (reply.length > 0) content.push({ type: 'text', text: reply })
-      for (const call of toolCalls) {
-        content.push({
-          type: 'tool-call',
-          id: call.id ?? randomUUID(),
-          name: call.name,
-          arguments: JSON.stringify(call.args ?? {})
-        })
-      }
-      // 只想了没说：不能落空气泡，否则用户只看到一片空白
-      if (blank) {
-        content.push({
-          type: 'error',
-          source: 'model',
-          message: '模型这轮没有输出正文（可能只产生了思考）。可以再发一次，或者换个说法。'
-        })
-      }
-
-      // 4. 先落 assistant（含 tool-call），再执行
-      const assistantMessage = await repo.appendMessage(conversationId, {
-        id: assistantId,
-        role: 'assistant',
-        content,
-        status: blank ? 'error' : undefined, // ← 位置②：就加在 content 下面这一行
-        metadata: {
-          model: process.env.API_MODEL,
-          usage,
-          turn: step,
-          phase: toolCalls.length > 0 ? 'commentary' : 'final_answer'
-        }
-      })
-      stepState.persisted = true
-      stepState.partial = reply
-      emit({
-        type: 'assistant-end',
-        conversationId,
-        messageId: assistantId,
-        message: assistantMessage
-      })
-
-      // 5. 没有工具调用 → 本轮结束
-      if (toolCalls.length === 0) {
-        if (isFirstTurn && !blank) void generateTitle(conversationId, text, reply, emit) // ← 位置③
-        return
-      }
-
-      // 6. 串行执行（maxParallelToolCalls = 1）
-      for (const call of toolCalls) {
-        const callId = call.id ?? randomUUID()
-
-        // 中断：剩余调用补一条「未执行」，否则历史悬空 → 下次请求 400
-        if (isAborted()) {
-          await appendToolMessage(callId, {
-            ok: false,
-            text: 'Error: 用户中断，这次调用没有执行',
-            code: 'TOOL_NOT_STARTED',
-            durationMs: 0
-          })
-          continue
-        }
-
-        emit({ type: 'tool-start', conversationId, toolCallId: callId, name: call.name })
-        const result = await executeToolCall(call, signal)
-        await appendToolMessage(callId, result)
-
-        // 重复调用提醒：命中阈值就插一条 system 消息，不阻止执行。
-        // 放在 tool 结果之后，是为了不破坏「assistant(tool_calls) → tool」的协议相邻关系
-        const reminder = repeatGuard.record(call.name, call.args ?? {})
-        if (reminder !== null) {
-          await repo.appendMessage(conversationId, {
-            role: 'system',
-            content: [{ type: 'text', text: reminder }]
-          })
-        }
-      }
-
-      // 工具跑完后被停止：这一轮的 assistant 早已落库，不再重复落 aborted
-      if (isAborted()) return
-
-      // 7. 安全阀
-      if (step >= SAFETY_MAX_STEPS) {
-        await repo.appendMessage(conversationId, {
-          role: 'system',
-          content: [{ type: 'text', text: `本轮已连续调用工具 ${step} 次仍未收敛，已主动停止。` }]
-        })
-        return
-      }
+      await new Promise((resolve) => setTimeout(resolve, 15))
     }
-  } catch (err) {
-    logError = err instanceof Error ? err.message : String(err)
-    // 路径 B：模型接口抛了 AbortError
+
+    // 流结束但用户已点停止：节点没跑完，checkpoint 里没有这条，要手动补 aborted
     if (isAborted()) {
-      if (stepState.persisted) return
-      await finishAborted(stepState.messageId ?? randomUUID(), stepState.partial)
+      await emitAborted()
       return
     }
 
-    // 真错误：已落库的不能再 append 同一个 id（主键冲突），另插一条 error 消息
-    const errorMessage = await repo.appendMessage(conversationId, {
-      id: stepState.persisted ? undefined : stepState.messageId,
-      role: 'assistant',
-      status: 'error',
-      content: [
-        {
-          type: 'error',
-          message: err instanceof Error ? err.message : String(err),
-          source: 'model'
-        }
-      ]
+    // 从checkpoint取出输出内容,这里拿到的输出必定是最终的输出
+    const after = await graph.getState({ configurable: config.configurable })
+    const produced = (after.values?.messages ?? []) as BaseMessage[]
+    // 这一轮新增的消息：带工具调用时是好几条（AI 要工具 → tool 结果 → AI 正文），
+    // 界面上一次调用只该占一行，所以合并成一条气泡再推。
+    // 中途插入过消息的话，界面里前面几段已经各自收尾了，这里只合并最后一段
+    const merged = toMergedAssistantView(produced.slice(segmentStart(produced)))
+    // 兜底：图没落 checkpoint 时用流里攒的正文自己拼一条
+    const fallback = new AIMessage({
+      content: reply,
+      id: randomUUID(),
+      additional_kwargs: reasoning === '' ? {} : { reasoning_content: reasoning }
     })
+    const lastMessage = produced[produced.length - 1] ?? fallback
+    // 界面回推
     emit({
       type: 'assistant-end',
       conversationId,
-      messageId: errorMessage.id,
-      message: errorMessage
+      message: merged ?? toChatMessage(lastMessage)
+    })
+
+    // 记录 provider 原样字段：出问题时能直接看出模型到底返回了什么
+    debugLog.debugLogStep(lastMessage)
+  } catch (err) {
+    debugLog.debugLogError(err)
+    if (isAborted()) {
+      await emitAborted()
+      return
+    }
+    // 真错误：图没写 checkpoint，界面那条占位气泡要收掉，否则一直转
+    emit({
+      type: 'assistant-end',
+      conversationId,
+      message: toChatMessage(
+        new AIMessage({
+          content: [{ type: 'text', text: '' }],
+          id: randomUUID(),
+          additional_kwargs: {
+            status: 'error',
+            error_message: err instanceof Error ? err.message : String(err)
+          }
+        })
+      )
     })
     throw err
   } finally {
-    // 整轮结束后把原始输出追加到 log/log.txt；写失败不影响对话（appendAgentLog 内部吞错）
-    await appendAgentLog({ conversationId, steps: rawSteps, error: logError })
+    // 整轮结束后把原始输出写入log文件
+    await debugLog.debugLogFlush()
   }
 
-  /**
-   * 落一条 tool 消息并回推。
-   *
-   * 失败也用 status: 'done'——toLangchain.ts 会跳过 status='error' 的消息，
-   * 而 provider 要求每个 tool_call 都有 tool 回复，跳过就 400。
-   * 失败信息放 metadata.isError / code，错误文本进正文。
-   */
-  async function appendToolMessage(
-    toolCallId: string,
-    result: { ok: boolean; text: string; code?: string; durationMs: number }
-  ): Promise<void> {
-    const toolMessage = await repo.appendMessage(conversationId, {
-      role: 'tool',
-      toolCallId,
-      content: [{ type: 'text', text: result.text }],
-      metadata: { isError: !result.ok, code: result.code, durationMs: result.durationMs }
-    })
-    emit({ type: 'tool-end', conversationId, toolCallId, message: toolMessage })
+  /** 「最后一段」在 produced 里的起点：最后一次插入之后；没插入过就是本轮开头 */
+  function segmentStart(produced: BaseMessage[]): number {
+    const lastInsert = inserted[inserted.length - 1]
+    if (lastInsert === undefined) return history.length
+    const at = produced.findIndex((message) => message.id === lastInsert.id)
+    return at === -1 ? history.length : at + 1
   }
 
-  /** 用户主动停止：落一条 aborted 消息（带半截内容），不抛错 */
-  async function finishAborted(assistantId: string, partial: string): Promise<void> {
-    const abortedMessage = await repo.appendMessage(conversationId, {
-      id: assistantId,
-      role: 'assistant',
-      status: 'aborted',
-      content: [{ type: 'text', text: partial }],
-      metadata: { model: process.env.API_MODEL }
+  /** 从 updates 流里挑出「模型要调工具」和「工具跑完了」，推给界面 */
+  function emitToolEvents(updates: unknown): void {
+    if (updates === null || typeof updates !== 'object') return
+
+    for (const nodeUpdate of Object.values(updates as Record<string, unknown>)) {
+      if (nodeUpdate === null || typeof nodeUpdate !== 'object') continue
+      const produced = (nodeUpdate as { messages?: BaseMessage[] }).messages
+      if (!Array.isArray(produced)) continue
+
+      for (const message of produced) {
+        // 模型这一轮要求调哪些工具
+        for (const call of (message as AIMessage).tool_calls ?? []) {
+          if (call.id === undefined || announcedTools.has(call.id)) continue
+          announcedTools.add(call.id)
+          emit({
+            type: 'tool-start',
+            conversationId,
+            id: call.id,
+            name: call.name,
+            args: call.args
+          })
+        }
+
+        // 工具跑完：ToolNode 把结果作为一条 tool 消息追加进 state
+        if (message.getType() === 'tool') {
+          const toolMessage = message as ToolMessage
+          emit({
+            type: 'tool-end',
+            conversationId,
+            id: toolMessage.tool_call_id,
+            name: toolMessage.name ?? 'tool',
+            result: parseContent(toolMessage.content),
+            status: toolMessage.status === 'error' ? 'error' : 'done'
+          })
+        }
+      }
+    }
+  }
+
+  // 中断事件处理
+  async function emitAborted(): Promise<void> {
+    // 中断时节点还没跑完，state 里没有这条 assistant——手动补一条带半截内容的
+    const aborted = new AIMessage({
+      content: reply,
+      additional_kwargs: { status: 'aborted', reasoning_content: reasoning }
     })
-    emit({
-      type: 'assistant-end',
-      conversationId,
-      messageId: assistantId,
-      message: abortedMessage
-    })
+    // 已经点过「插入」、界面也显示出来了、图却还没跑到那一步的消息：一并补进 checkpoint，
+    // 否则刷新一下它们就从对话里消失了。它们仍是插入，所以照样带 insertFlag
+    const stragglers = (takeInserts?.() ?? []).map(
+      (item) =>
+        new HumanMessage({
+          content: item.text,
+          id: item.id,
+          additional_kwargs: { insertFlag: true }
+        })
+    )
+    try {
+      // 注意只传 configurable：config.signal 此刻已经是 aborted 的状态，
+      // 带着它 writeState 会立刻被 Runnable 层拒掉，半截内容就丢了
+      await graph.updateState(
+        { configurable: config.configurable },
+        { messages: [aborted, ...stragglers] }
+      )
+    } catch (err) {
+      console.error('[loop] 写入 aborted 消息失败:', err instanceof Error ? err.message : err)
+    }
+    emit({ type: 'assistant-end', conversationId, message: toChatMessage(aborted) })
   }
 }

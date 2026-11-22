@@ -1,11 +1,13 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
-import type { AgentEvent, ActiveStream } from '../../shared/types/agents'
+import type { ActiveStream, QueueItem, SendResult } from '../../shared/types/agents'
+import { MessageEventSend } from '@shared/types/newMessageService'
+import { AgentEvent } from '@shared/types/newEvent'
 
 const agentApi = {
   // to main -> 发送对话
-  send: (conversationId: string, text: string): Promise<void> =>
-    ipcRenderer.invoke(IPC.agent.send, conversationId, text),
+  send: (conversationId: string, message: MessageEventSend): Promise<SendResult> =>
+    ipcRenderer.invoke(IPC.agent.send, conversationId, message),
   // to main -> 中断对话
   abort: (conversationId: string): Promise<void> =>
     ipcRenderer.invoke(IPC.agent.abort, conversationId),
@@ -21,7 +23,13 @@ const agentApi = {
   },
   // to main -> 获取对话快照
   snapshot: (conversationId: string): Promise<ActiveStream | null> =>
-    ipcRenderer.invoke(IPC.agent.snapshot, conversationId)
+    ipcRenderer.invoke(IPC.agent.snapshot, conversationId),
+  // to main -> 把排队里的一条插入当前轮
+  insert: (conversationId: string, itemId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC.agent.insert, conversationId, itemId),
+  // to main -> 取该对话的排队内容
+  queue: (conversationId: string): Promise<QueueItem[]> =>
+    ipcRenderer.invoke(IPC.agent.queue, conversationId)
 }
 
 export default agentApi

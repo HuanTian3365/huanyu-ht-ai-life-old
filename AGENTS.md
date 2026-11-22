@@ -70,16 +70,19 @@
 
 分工原则：
 
-- **core 是 AI 核心**，完全不依赖 Electron，能脱离应用单独跑、单独测。
+- **core 是 AI 核心**，不依赖 Electron，能脱离应用单独跑、单独测。
 - **main 是接线的地方**：把 core 接进来，AI 功能也在这里往外扩展，再通过 IPC 交给前端调用。它自己只做窗口与生命周期、IPC 注册、参数校验后转发；凡是「先做什么、再做什么」的顺序逻辑，一律下沉 core。
 
 | 目录 | 运行位置 | 职责 |
 | --- | --- | --- |
-| `src/core/` | 纯 TypeScript，不依赖 Electron | **AI 核心**：回合编排、事件日志、LLM 抽象（人格 / 记忆 / Agent Loop 未来都放这里），可脱离 Electron 单独跑 |
+| `src/core/` | 纯 TypeScript，不依赖 Electron | **AI 核心**：对话图（`graph/`：`state` 图状态、`chat` 图定义与取历史、`saver` 自实现的 LangGraph checkpointer）、一轮对话编排（`agent/loop.ts`）、模型初始化（`llm/model.ts`）、投影与流解析（`utils/`：`mappingMessage` / `parseStream` / `getHistoryMessage` / `title` / `log`）、自检脚本（`test/test.ts`）。对外出口是 `src/core/export.ts`，不是 `index.ts` |
 | `src/main/` | Electron 主进程 | **接线层**：把 core 接进来、在这里扩展 AI 功能，通过 IPC 暴露给渲染层；自己只做窗口与生命周期、IPC 注册、参数校验后转发 |
+| `src/main/database/` | Electron 主进程 | **数据库层**：开库关库与连接管理（`index.ts`）、DDL 与种子数据（`init/sql.ts` / `init/data.ts` / `init/migrate.ts`）、仓储实现（`service/types.ts` 的 `DatabaseRepository` 契约 + `service/impl/sqlite/` 的 better-sqlite3 实现与行转换）。**业务表和 LangGraph 的 checkpoint 表共用一个 `data/workSpace.db`、同一个连接** |
 | `src/preload/` | 预加载脚本（桥） | 用 `contextBridge` 把受控 API 暴露为 `window.api`，页面靠它访问主进程。目标是只暴露真正需要的方法；**现状** `window.electron` 还带着 `@electron-toolkit/preload` 的原始 `ipcRenderer`（可绕过 `window.api` 直连任意 channel），属待收紧项 |
 | `src/renderer/` | 渲染进程（React + Vite） | 界面：页面、布局、路由、UI 组件。目录与命名**必须**遵守 `docs/规范与定义/01.渲染层架构与命名规范.md` |
-| `src/shared/` | 跨层共享 | 各层共用的类型与常量，避免契约漂移 |
+| `src/shared/` | 跨层共享 | 各层共用的类型与常量：`ipc.ts` 通道名、`types/{agents,messages,conversationList}.ts` |
+
+> **已知越界（2026-11-21 核对，未修）**：`src/core/utils/title.ts` 直接 `import { getRepository } from '@main/database'`，即 core 反向依赖 main 的存储层，与上表的单向方向相反——`main/database` 本身不依赖 Electron（只是原生模块），所以能跑，但 core 已不能完全脱离主进程；同批还有 `core/graph/saver.ts` 与 `core/index.ts` 以 type-only 方式引用 `better-sqlite3`。要收回来就得给 core 一条自己的仓储接口。
 
 ---
 
@@ -93,8 +96,8 @@
 
 | 文件 | 大体描述 |
 | --- | --- |
-| `01.渲染层架构与命名规范.md` | 渲染层（`src/renderer/**`）的唯一权威规范，v1.1。含：一句话总则、目录骨架、目录命名、文件命名、标识符命名、`index` 与 barrel 规则、路由与布局、拆分阈值与升级信号、禁止清单、工具与操作约定，附规范来源。 |
-| `02.对话列表三层架构.md` | 对话列表领域模型的唯一权威定义，v1.0。含：一句话总则（工作区 → 分组 → 对话）、三层定义与不变式（`hy_workspace` / `hy_group` / `hy_conversation`）、从属关系与冗余规则、排序、界面映射、命名规则与代码落点、禁止清单。**只讲架构，不含能力扩展与历史沿革。** |
+| `01.渲染层架构与命名规范.md` | 渲染层（`src/renderer/**`）的唯一权威规范，v1.2。含：一句话总则、目录骨架、目录命名、文件命名、标识符命名、`index` 与 barrel 规则、路由与布局、拆分阈值与升级信号、禁止清单、工具与操作约定，附规范来源，以及附录 B「落地现状」（2026-11-21 按当前代码重写：哪些与示意图不同但合规、哪些待修）。 |
+| `02.对话列表三层架构.md` | 对话列表领域模型的唯一权威定义，v1.1。含：一句话总则（工作区 → 分组 → 对话）、三层定义与不变式（`hy_workspace` / `hy_group` / `hy_conversation`）、从属关系与冗余规则、排序、界面映射、命名规则与代码落点（IPC 通道 `workspace:*` / `group:*` / `conversation:*`，落点在 `src/main/database/` 与 `src/shared/types/conversationList.ts`）、禁止清单。**只讲架构，不含能力扩展与历史沿革。** 对话正文不在三层里：消息由 LangGraph 的 checkpoint 表持有（`hy_checkpoints` / `hy_writes`），没有 `hy_message` 表 |
 
 ### 4.2 `docs/开发计划/` —— 实现目标
 
@@ -107,7 +110,7 @@
 
 | 目录 | 目标 | 当前版本 |
 | --- | --- | --- |
-| `01.已完成-对话链路/` | 对话链路：发一句话她回一句、关掉再开还在；再做到流式 / 中断 / markdown / 标题，然后是工具，最后是长对话压缩。**V0.1–V0.4 四版全部完成**（V0.3 工具链路：注册表 + `readFile` + 执行器 + 启动恢复 + 重复调用提醒，`AgentEvent` 5→7 种；V0.4：CJK token 估算 + 摘要压缩 + reasoning / 工具结果 / 错误的折叠展示）。每版两份文档：`对话链路设计.md`（设计 + 分歧 + 未定）、`实现迭代计划.md`（四版模块清单与验收）。基准目标 V2，当前版本 V4——V4 补了 V0.2 三项验收结论，并插入 `02.BUG` 的提前修复（进行中状态归 Host 持有 + `agent:snapshot` 快照通道） | V4 |
+| `01.已完成-对话链路/` | 对话链路：发一句话她回一句、关掉再开还在；再做到流式 / 中断 / markdown / 标题，然后是工具，最后是长对话压缩。V1–V4 是**旧体系**的档案（消息表 `hy_message` + 自增 `seq`、`AgentEvent` 5→7 种、工具链路、`toLangchain` 双向转换、`core/db`），已随 2026-11-21 的 LangGraph 迁移整体作废，只作历史记录保留。**V5（2026-11-21）是当前体系的唯一描述**（只一份 `对话链路设计.md`）：LangGraph `StateGraph` + 自实现 checkpointer、消息只存 checkpoint、投影单向（`mappingMessage`）、`AgentEvent` 5 种 + `agent:snapshot`。README 里已写明：V2 的「消息表 + seq」与「按 messageId 精确追加」两条已被推翻，**建议把基准目标从 V2 改成 V5，等用户拍板**（拍板前基准仍标 V2） | V5 |
 
 ### 4.3 `docs/待实现/` —— TODO 与 BUG
 
@@ -121,11 +124,12 @@
 | 文件 | 状态 | 问题概述 |
 | --- | --- | --- |
 | `00.总览.md` | — | 全部 TODO / BUG 的概述、发起时间、状态 |
-| `01.TODO-发起-中断后模型不知道上轮被打断.md` | 发起 | `aborted` 的半截文本投影给模型时没带中断标记，模型可能当成完整表述；改 `toLangchain.ts` 的 assistant 分支给它加尾注，计划后期做 |
+| `01.TODO-发起-中断后模型不知道上轮被打断.md` | 发起 | `aborted` 的半截文本送进上下文时没带中断标记，模型可能当成完整表述；现体系里模型直接读 checkpoint 中的 `AIMessage`，落点改为 `core/agent/loop.ts` 的 `emitAborted()`（构造 `AIMessage` 时给正文加尾注），计划后期做 |
 | `02.BUG-完成-流式期间切回对话看不到正在生成的内容.md` | 完成 | **已修**：main 新增 `live` 台账（与 `running` 分工）+ `agent:snapshot` 快照通道，`useChat` 切回时并行拉快照造占位、按快照置 `isSending`、`assistant-end` 关状态；另修 `send` 失败静默与输入被清空。2026-11-20 用户实测通过（事件流 / 崩溃恢复未做） |
 | `03.TODO-发起-消息排队.md` | 发起 | 生成中再次发送走 `onQueue` 空实现、输入被吞；排队是既定方向但未实现。后期需定：队列放渲染层还是 main Inbox、`agent:send` 生成中改入队而非抛错、三态 UI、队列是否进快照、跨轮行为 |
 | `04.TODO-发起-对话期间报错处理.md` | 发起 | 报错提示未分级：并发拒绝被当错误弹红字、模型失败时气泡 error block 与顶部红字双重提示。后期按来源分流（与 `03` 同批设计，排队上线后「被拒绝」这类错误应消失） |
 | `05.BUG-完成-反复读文件时模型只思考不回复.md` | 完成 | **已修**：`blank` 兜底（不再落空气泡，改 error 说明）+ 思考收集（`extractReasoningDelta` → `reasoning` block，前端折叠展示）+ `log/log.txt` 记录原始输出便于排查。剩余「模型只思考不回复」属 provider 行为，非本侧可修 |
+| `06.TODO-发起-事件体系接入前的四条约束.md` | 发起 | 新事件体系（轮级 + 块级事件）接入前必须处理的四条：①工具步骤的 `usage` 无处落（`reasoning-end` 要带 usage）②中断/报错时工具块收不了尾、且 `tool_calls` 无响应会 400（要补 `ToolMessage(status:'error')`）③`MAssistant` 无 status、缺「还在流」信号（reducer 内部 `streaming` 标记）④`turn-end` 缺兜底收尾（残留 `running` 块置终态）。详见文件 |
 
 ### 4.4 `docs/调研/` —— 一般不用看
 
@@ -151,10 +155,12 @@
 
 | 文件 | 大体描述 |
 | --- | --- |
-| `01.渲染层架构与命名规范-重构前.md` | **（备份，不是讨论）** `docs/规范与定义/01.渲染层架构与命名规范.md` 在 2026-11-19 改动（§9.2 ESLint 改写、新增附录 B）之前的原件。放在 `讨论/` 只是因为规范目录不存历史版本；**它不是规范，冲突时一律以 `规范与定义/` 下的那份为准**。确认规范改动没问题后可以删。 |
-| `02.2026-11-20-代码去除取舍记录.md` | **（台账，不是讨论）** 删除代码时的取舍记录，每条固定六项：标题+路径 / 原作用 / 去除原因 / 源代码 / 相关文档 / 相关引用；只追加不覆盖。首条：删掉 `core/db/recover.ts` 的启动全库扫描恢复。以后每次删代码都往这里追加。 |
+| `02.2026-11-20-代码去除取舍记录.md` | **（台账，不是讨论）** 删除代码时的取舍记录，每条固定六项：标题+路径 / 原作用 / 去除原因 / 源代码 / 相关文档 / 相关引用；只追加不覆盖。已记两条：删掉 `core/db/recover.ts` 的启动全库扫描恢复；删掉 `sql/` 目录（过期 DDL 副本）。以后每次删代码都往这里追加。 |
+| `03.2026-11-21-langchain迁移后core阅读指南.md` | **（代码导读，不是讨论）** 迁移后 `src/core` 的逐文件解读：一次对话的完整时序、旧/新概念对照表、各文件为什么这么写、数据库全景、深水区问答（为什么用 checkpoint 不用消息表、为什么投影单向、为什么 `streamMode` 只开 `messages`、为什么中断时 `updateState` 不能带 signal、为什么放弃 `node:sqlite` 并自己实现 saver……）。**⚠️ 已被 2026-11-21 19:18 的 `dcb5952`「精简代码」大面积推翻**（`core/db` → `main/database`、`core/tools` 删除、`projection.ts` → `utils/mappingMessage.ts`、`fromLangchain.ts` → `utils/parseStream.ts`、`hy_message` 表已不存在）；只当迁移当时的记录看，文件清单见文档头的对照表，现状以 `AGENTS.md` §3 与代码为准 |
+| `04.2026-11-21-渲染层架构与命名规范-重构前.md` | **（备份，不是讨论）** `docs/规范与定义/01.渲染层架构与命名规范.md` 在 2026-11-21 按当前代码重写附录 B、补 §9.1 现状之前的原件。**它不是规范**，冲突时一律以 `规范与定义/` 下的那份为准。确认改动没问题后可以删 |
+| `05.2026-11-21-对话列表三层架构-重构前.md` | **（备份，不是讨论）** `docs/规范与定义/02.对话列表三层架构.md` 在 2026-11-21 修正 §1.3 / §2 / §5（消息存储、IPC 通道名、代码落点）之前的原件，仍是 v1.0 的内容。**它不是规范**，冲突时一律以 `规范与定义/` 下的那份为准。确认改动没问题后可以删 |
 
-> 对话链路的正式文档已归档进 `docs/开发计划/01.已完成-对话链路/`（V1–V4），讨论目录里不再保留它们的备份。
+> 对话链路的正式文档已归档进 `docs/开发计划/01.已完成-对话链路/`（V1–V5），讨论目录里不再保留它们的备份。
 
 ### 4.6 `docs/暂存/` —— 未经要求不得查看
 
@@ -187,7 +193,7 @@
 8. **改版前先留原件**：要「对齐 / 重写」一份已有文档时，先把原文件整份拷到 `docs/讨论/`，文件名后接 `-重构前`（或对应的改动要点），再改原件。
    - **不另建备份目录**——历史版本一律留在 `讨论/`，跟分支文档同一套做法。
    - 拷贝件进 §4 索引，描述标「（备份，不是讨论）」，并注明它是哪一份的原件、什么时候的。
-   - **`.gitignore` 忽略了 `docs` 与 `data`**，文档不在版本控制中，git 回退不了——这份拷贝是唯一手段。
+   - **`docs/` 除 `docs/暂存` 外都在 git 里**（`data`、`log` 被 `.gitignore` 忽略；`git ls-files` 里中文路径会显示成八进制转义）。已跟踪文件的改动能查 `git diff`，但**新建未提交的文件、以及已删除文件的内容取不回**；而且规范目录本身不存历史版本——所以改版前拷一份原件仍是最直接的手段。
    - 例外：`AGENTS.md` 本身在 git 里，靠 git 回退，不用拷。
 
 9. **开发计划（`docs/开发计划/`）的玩法**——把讨论结果转成实现目标：
@@ -224,14 +230,14 @@
 | Electron | 桌面容器，标准三进程模型（main / preload / renderer） |
 | electron-vite | 一套配置同时构建 main / preload / renderer；开发时渲染层走 Vite dev server，带 HMR |
 | Vite | 渲染层构建器，由 electron-vite 驱动 |
-| TypeScript | 全项目 TS。三份配置：根 `tsconfig.json` 只做引用聚合与别名声明（`@core` / `@renderer` / `@shared`），实际编译配置在 `tsconfig.node.json`（main / preload / core / shared）与 `tsconfig.web.json`（renderer + shared + preload 类型声明） |
+| TypeScript | 全项目 TS。三份配置：根 `tsconfig.json` 只做引用聚合与别名声明（`@core` / `@main` / `@renderer` / `@shared`），实际编译配置在 `tsconfig.node.json`（main / preload / core / shared）与 `tsconfig.web.json`（renderer + shared + preload 类型声明） |
 | React | 渲染层 UI 框架，配 react-dom |
 | electron-builder | 打包，配置在 `electron-builder.yml`，产物在 `out/` |
 | @electron-toolkit | utils（窗口与 dev 判断）、preload（暴露 `window.electron`）、tsconfig（共享基座） |
 | pnpm | 包管理（`pnpm-lock.yaml`、`pnpm-workspace.yaml`） |
 | ESLint + Prettier | 代码规范（`@electron-toolkit` 规则集）与格式化，另有 `.editorconfig` |
 
-原生配置约定：路径别名分两侧——渲染层用 `@renderer`（→ `src/renderer/src`）与 `@shared`；node 侧（main / preload / core）用 `@core`（→ `src/core`）与 `@shared`。加别名要同时改 `electron.vite.config.ts` 和 tsconfig（`tsconfig.node.json` 或 `tsconfig.web.json`），只改一处会出现「能跑但类型报错」或反之。
+原生配置约定：路径别名分两侧——渲染层用 `@renderer`（→ `src/renderer/src`）与 `@shared`；node 侧（main / preload / core）用 `@core`、`@main` 与 `@shared`。裸 `@core` / `@main` 精确落到各自的**出口文件** `src/core/export.ts` / `src/main/export.ts`（子路径 `@core/*` / `@main/*` 仍走目录），因为这两个目录里没有仅供外部导入的 `index.ts` 语义。加别名要同时改 `electron.vite.config.ts` 和 tsconfig（`tsconfig.node.json` 或 `tsconfig.web.json`），只改一处会出现「能跑但类型报错」或反之。
 
 常用命令：`pnpm dev` 开发、`pnpm typecheck`（node + web 两侧）、`pnpm lint`、`pnpm format`、`pnpm build` 构建、`pnpm build:unpack`（仅目录产物）、`pnpm build:win` / `pnpm build:mac` / `pnpm build:linux` 打各平台安装包。
 
@@ -239,10 +245,13 @@
 
 | 依赖 | 用途 |
 | --- | --- |
-| langchain | Agent 框架，实际**只用了 `initChatModel`** 一个入口（`core/llm/model.ts`）。`createAgent` / `streamEvents` / checkpointer 都主动放弃——它从「agent 框架」降级成「模型 SDK 的一层薄封装」，理由见讨论文档 §5.1 |
-| @langchain/core | `BaseChatModel` 类型 + `HumanMessage` / `AIMessage` / `SystemMessage` / `ToolMessage`。项目消息与 langchain 消息的转换在 `core/agent/toLangchain.ts` |
+| langchain | 模型工厂，实际只用了 `initChatModel` 一个入口（`core/llm/model.ts`）拿到 `BaseChatModel`；`createAgent` / `streamEvents` 主动放弃——它从「agent 框架」降级成「模型 SDK 的一层薄封装」。自检脚本里还从它 import 了 `AIMessage` / `HumanMessage` 做断言 |
+| @langchain/langgraph | **对话图本体**：`StateGraph` + `Annotation` / `MessagesAnnotation`（`core/graph/state.ts`、`chat.ts`），编译时挂 checkpointer，`stream(..., { streamMode: 'messages' })` 出流、`getState()` 取历史、`updateState()` 写中断消息 |
+| @langchain/langgraph-checkpoint | 自实现 checkpointer 的基座：`BaseCheckpointSaver`、`TASKS`、`WRITES_IDX_MAP`、`copyCheckpoint`、`writesSortKey` / `compareWritesSortKeys`、`maxChannelVersion`（`core/graph/saver.ts`）。**表名换成 `hy_checkpoints` / `hy_writes` 是自己抄官方实现改的**，官方一升级就要对着核一遍 |
+| @langchain/core | `BaseChatModel` / `BaseMessage` 类型与 `HumanMessage` / `AIMessage` / `SystemMessage` 类，以及 `RunnableConfig`。消息在整条链路上就是 LangChain 消息本身，只有给渲染层看时才投影成 `MessageView`（`core/utils/mappingMessage.ts`，**单向**） |
 | @langchain/openai | **代码里没有直接 import**。由 `initChatModel(..., { modelProvider: 'openai' })` 在运行时按名加载，负责 OpenAI 兼容协议的收发 |
-| dotenv | 读项目根的 `.env`（`API_URL` / `API_KEY` / `API_MODEL`）。`main/index.ts` 与 `core/test/chat.ts` 里 `import 'dotenv/config'` |
+| better-sqlite3（+ `@types/better-sqlite3`） | SQLite 驱动，同步 API。`main/database/index.ts` 用 `await import()` 延迟加载（原生模块只能按 Electron ABI 编译，纯 Node 下加载会崩），业务表与 checkpoint 表共用这一个连接 |
+| dotenv | 读项目根的 `.env`（`API_URL` / `API_KEY` / `API_MODEL`）。只有 `main/index.ts` 里 `import 'dotenv/config'` |
 | react-markdown + remark-gfm | 助手消息的 markdown 渲染（`MessageBlockText.tsx`）。没装 `@tailwindcss/typography`，样式用 `[&_x]:` 手写，复用项目 CSS 变量 |
 | @shadcn/react | shadcn 的新版组件注册表。`components/ui/message-scroller.tsx` 从 `@shadcn/react/message-scroller` 引入——是 `components/ui/` 里唯一依赖运行时包的一个 |
 | clsx | 类名条件拼接，`MessageList.tsx` 直接用了；`cn`（`@renderer/lib/utils`）是另一条路，两者并存 |
@@ -255,6 +264,8 @@
 | cn | 类名合并，`@renderer/lib/utils` 只是把它转出 |
 | lucide-react | 图标 |
 | tw-animate-css | Tailwind 动画工具类 |
+| zod | **已装、当前代码无引用**（`package.json` 有，`src` 下查不到 import）。留着不动，记录在此以免下次误判「方案已采纳」 |
+| @langchain/langgraph-checkpoint-sqlite | **已装、当前代码无引用**。官方 SQLite checkpointer，表名写死 `checkpoints` / `writes` 且不可配，与「所有表统一 `hy_` 前缀」冲突，所以 `core/graph/saver.ts` 照它抄了一份自己实现；这个包只是抄写时的对照物 |
 
 ### 6.3 以后接入新依赖时
 

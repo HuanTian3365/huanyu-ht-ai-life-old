@@ -5,16 +5,17 @@ import {
   CollapsibleContent,
   CollapsibleTrigger
 } from '@renderer/components/ui/collapsible'
+import { MUnknown } from '@shared/types/newMessages'
 
 interface Props {
-  rawType: string
-  raw: unknown
+  context: MUnknown
 }
 
 /** 未知 block：降级提示 + 可展开看原始数据，不崩、不丢信息 */
-export default function MessageBlockUnknown({ rawType, raw }: Props): React.JSX.Element {
+export default function MessageBlockUnknown({ context }: Props): React.JSX.Element {
   const [open, setOpen] = useState(false)
-  const rawText = typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2)
+  const rawText =
+    typeof context.raw === 'string' ? context.raw : JSON.stringify(context.raw, null, 2)
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
@@ -22,11 +23,11 @@ export default function MessageBlockUnknown({ rawType, raw }: Props): React.JSX.
         <ChevronRightIcon
           className={open ? 'size-3 rotate-90 transition-transform' : 'size-3 transition-transform'}
         />
-        [不支持的内容类型: {rawType}]
+        [不支持的内容类型: {context.rawType}]
       </CollapsibleTrigger>
       <CollapsibleContent>
         <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs text-muted-foreground">
-          {rawText ?? String(raw)}
+          {rawText ?? String(context.raw)}
         </pre>
       </CollapsibleContent>
     </Collapsible>

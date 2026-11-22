@@ -11,10 +11,16 @@
   "compilerOptions": {
     "paths": {
       "@core": [
-        "./src/core/index.ts"
+        "./src/core/export.ts"
       ],
       "@core/*": [
         "./src/core/*"
+      ],
+      "@main": [
+        "./src/main/export.ts"
+      ],
+      "@main/*": [
+        "./src/main/*"
       ],
       "@renderer/*": [
         "./src/renderer/src/*"
