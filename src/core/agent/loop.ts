@@ -10,6 +10,7 @@ import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
 import { MessageEventSend } from '@shared/types/newMessageService'
 import buildHumanMessage from '@core/message/buildHumanMessage'
+import { debugContent } from '@main/utils/debug'
 
 interface Props {
   /** 会话ID */
@@ -85,6 +86,8 @@ export async function sendMessage({
     for await (const item of stream) {
       // 数组 streamMode 下，每一项是 [模式名, 负载]
       const [mode, payload] = item as unknown as [string, unknown]
+
+      debugContent(mode, mode === 'messages' ? payload[0] : payload)
 
       if (mode === 'updates') {
         emitToolEvents(payload)

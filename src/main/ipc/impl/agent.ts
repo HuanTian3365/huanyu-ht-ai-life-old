@@ -173,19 +173,19 @@ async function runConversation(
   const box = inboxOf(conversationId)
   let next: QueueItem | undefined = first
 
-  while (next !== undefined) {
-    await sendMessage({}
-      conversationId,
-      next.text,
-      broadcast,
-      controller.signal,
-      () => takeInserts(conversationId),
-      next.id
-    )
-    if (controller.signal.aborted) return
-    next = box.inserted.shift() ?? box.queued.shift()
-    broadcastQueue(conversationId)
-  }
+  // while (next !== undefined) {
+  //   await sendMessage({}
+  //     conversationId,
+  //     next.text,
+  //     broadcast,
+  //     controller.signal,
+  //     () => takeInserts(conversationId),
+  //     next.id
+  //   )
+  //   if (controller.signal.aborted) return
+  //   next = box.inserted.shift() ?? box.queued.shift()
+  //   broadcastQueue(conversationId)
+  // }
 }
 
 export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
@@ -216,17 +216,15 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
       const controller = new AbortController()
       running.set(conversationId, controller)
 
-      console.log(`src/main/ipc/impl/agent.ts:`, conversationId, message.content)
+      console.log(`src/main/ipc/impl/agent.ts:`, conversationId, message)
       await sendMessage({
         conversationId,
         message,
-        messageId:randomUUID(),
+        messageId: randomUUID(),
         emit: broadcast,
         signal: controller.signal,
         takeInserts: () => takeInserts(conversationId)
-
-      }
-      )
+      })
 
       return { status: 'sent' }
       // try {
