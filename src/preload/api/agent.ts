@@ -1,11 +1,12 @@
 import { ipcRenderer } from 'electron'
 import { IPC } from '../../shared/ipc'
 import type { AgentEvent, ActiveStream, QueueItem, SendResult } from '../../shared/types/agents'
+import { MessageEventSend } from '@shared/types/newMessageService'
 
 const agentApi = {
   // to main -> 发送对话
-  send: (conversationId: string, text: string): Promise<SendResult> =>
-    ipcRenderer.invoke(IPC.agent.send, conversationId, text),
+  send: (conversationId: string, message: MessageEventSend): Promise<SendResult> =>
+    ipcRenderer.invoke(IPC.agent.send, conversationId, message),
   // to main -> 中断对话
   abort: (conversationId: string): Promise<void> =>
     ipcRenderer.invoke(IPC.agent.abort, conversationId),

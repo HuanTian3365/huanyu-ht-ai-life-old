@@ -9,6 +9,7 @@
 
 import type { AgentEvent } from '@shared/types/agents'
 import { CreateGroupInput } from '@shared/types/conversationRealize'
+import { MessageEventSend } from '@shared/types/newMessageService'
 
 export const conversationApi = {
   /** ====================  工作区  ==================== */
@@ -38,7 +39,8 @@ export const dialogApi = {
 }
 export const agentApi = {
   /** 发送消息 */
-  send: (conversationId: string, text: string) => window.api.agent.send(conversationId, text),
+  send: (conversationId: string, message: MessageEventSend) =>
+    window.api.agent.send(conversationId, message),
   /** 中断消息 */
   abort: (conversationId: string) => window.api.agent.abort(conversationId),
   /** 监听事件 */

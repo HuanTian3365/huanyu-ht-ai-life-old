@@ -13,7 +13,7 @@ import InputQueue from './components/InputQueue'
  */
 export default function ChatIndex(): React.JSX.Element {
   const { conversationId } = useParams<{ conversationId: string }>()
-  const { turns, title } = useTurns(conversationId ?? null)
+  const { turns, title, send, abort } = useTurns(conversationId ?? null)
 
   return (
     <div className="w-full h-screen flex flex-col overflow-hidden">
@@ -28,12 +28,7 @@ export default function ChatIndex(): React.JSX.Element {
             {/* 排队框 */}
             <InputQueue />
             {/* 输入框 */}
-            <InputBox
-              isSending={false}
-              onSend={async () => false}
-              onQueue={() => {}}
-              onInterrupt={() => {}}
-            />
+            <InputBox isSending={false} onSend={send} onQueue={() => {}} onAbort={abort} />
           </div>
         </TurnList>
       </div>

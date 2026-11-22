@@ -14,21 +14,22 @@ import {
   InputGroupAddon,
   InputGroupButton
 } from '@renderer/components/ui/input-group'
+import { MessageEventSend } from '@shared/types/newMessageService'
 import { ChevronDownIcon, ArrowUpIcon, Square } from 'lucide-react'
 import { useState } from 'react'
 interface Props {
   /** 发送状态 true:发送中 false:等待输入 */
   isSending: boolean
-  onSend: (value: string) => Promise<boolean>
+  onSend: (message: MessageEventSend) => Promise<boolean>
   onQueue: (value: string) => void
-  onInterrupt: () => void
+  onAbort: () => void
 }
 
 export default function InputBox({
   isSending,
   onSend,
   onQueue,
-  onInterrupt
+  onAbort
 }: Props): React.JSX.Element {
   /** 用户输入内容 */
   const [text, setText] = useState('')
@@ -40,7 +41,9 @@ export default function InputBox({
     if (!isSending) {
       const pending = text
       setText('')
-      const sent = await onSend(pending)
+      const sent = await onSend({
+        content: pending
+      })
       // 没发出去就把原文放回,用户已重新输入则不覆盖
       if (!sent) setText((current) => (current === '' ? pending : current))
     }
@@ -51,7 +54,7 @@ export default function InputBox({
     }
     // 发送中,且输入框没内容->中断
     else {
-      onInterrupt()
+      onAbort()
     }
   }
 
