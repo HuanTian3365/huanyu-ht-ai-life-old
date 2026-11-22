@@ -53,7 +53,7 @@ export interface MUser {
   /** 用户消息id->kwargs.id */
   id: string
   /** 用户输入内容 */
-  content: string
+  content?: string
   /** 扩展信息 */
   expandInfo?: {
     /** 是否为插入对话 */

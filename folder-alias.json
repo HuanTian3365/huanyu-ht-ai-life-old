@@ -232,5 +232,17 @@
     },
     "src/renderer/src/pages/Chat/components/InputQueue.tsx": {
         "description": "发送排队列表"
+    },
+    "src/core/message": {
+        "description": "消息相关"
+    },
+    "src/core/message/getHistoryMessage.ts": {
+        "description": "获取会话历史"
+    },
+    "src/core/message/HistoryMessage.ts": {
+        "description": "会话历史操作"
+    },
+    "src/core/message/buildHumanMessage.ts": {
+        "description": "用户消息构建"
     }
 }

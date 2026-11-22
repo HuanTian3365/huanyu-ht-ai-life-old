@@ -5,6 +5,7 @@ import type { AgentEvent, QueueItem, SendResult } from '../../../shared/types/ag
 import type { ContentBlock } from '../../../shared/types/messages'
 import { sendMessage } from '../../../core/export'
 import type { InsertInput } from '../../../core/export'
+import { MessageEventSend } from '@shared/types/newMessageService'
 
 /**
  * 正在运行的对话
@@ -173,7 +174,7 @@ async function runConversation(
   let next: QueueItem | undefined = first
 
   while (next !== undefined) {
-    await sendMessage(
+    await sendMessage({}
       conversationId,
       next.text,
       broadcast,
@@ -194,38 +195,53 @@ export default function registerAgentIpc(ipcMain: Electron.IpcMain): void {
    */
   ipcMain.handle(
     IPC.agent.send,
-    async (_event, conversationId: unknown, text: unknown): Promise<SendResult> => {
+    async (_event, conversationId: unknown, message: MessageEventSend): Promise<SendResult> => {
+      // 参数校验
       if (typeof conversationId !== 'string' || conversationId.trim() === '') {
         throw new Error('agent.send: conversationId 必须是非空字符串')
       }
-      if (typeof text !== 'string' || text.trim() === '') {
+      if (typeof message.content !== 'string' || message.content.trim() === '') {
         throw new Error('agent.send: text 必须是非空字符串')
       }
 
-      // 生成中：入队
-      if (running.has(conversationId)) {
-        const box = inboxOf(conversationId)
-        box.queued.push({ id: randomUUID(), text })
-        broadcastQueue(conversationId)
-        return { status: 'queued', queue: [...box.queued] }
-      }
+      // // 队列判断
+      // if (running.has(conversationId)) {
+      //   const box = inboxOf(conversationId)
+      //   box.queued.push({ id: randomUUID(), text })
+      //   broadcastQueue(conversationId)
+      //   return { status: 'queued', queue: [...box.queued] }
+      // }
 
+      // 设置中断信号
       const controller = new AbortController()
       running.set(conversationId, controller)
 
-      try {
-        await runConversation(conversationId, { id: randomUUID(), text }, controller)
-        return { status: 'sent' }
-      } finally {
-        // 停下后剩下的排队不再有意义：留着会在下次发送时突然冒出来
-        const box = inboxes.get(conversationId)
-        if (box !== undefined) {
-          box.queued = []
-          box.inserted = []
-        }
-        broadcastQueue(conversationId)
-        running.delete(conversationId)
+      console.log(`src/main/ipc/impl/agent.ts:`, conversationId, message.content)
+      await sendMessage({
+        conversationId,
+        message,
+        messageId:randomUUID(),
+        emit: broadcast,
+        signal: controller.signal,
+        takeInserts: () => takeInserts(conversationId)
+
       }
+      )
+
+      return { status: 'sent' }
+      // try {
+      //   await runConversation(conversationId, { id: randomUUID(), text }, controller)
+      //   return { status: 'sent' }
+      // } finally {
+      //   // 停下后剩下的排队不再有意义：留着会在下次发送时突然冒出来
+      //   const box = inboxes.get(conversationId)
+      //   if (box !== undefined) {
+      //     box.queued = []
+      //     box.inserted = []
+      //   }
+      //   broadcastQueue(conversationId)
+      //   running.delete(conversationId)
+      // }
     }
   )
 

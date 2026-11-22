@@ -108,7 +108,8 @@ export function useTurns(conversationId: string | null): UseTurnsResult {
   }
   /** 中断消息 */
   async function abort(): Promise<void> {
-    return
+    if (conversationId === null) return
+    await agentApi.abort(conversationId)
   }
 
   return { turns, title, isLoading, isSending, isReplying, error, send, abort }

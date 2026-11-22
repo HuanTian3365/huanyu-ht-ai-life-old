@@ -8,17 +8,31 @@ import { getChatGraph, setInsertSource, toRunnableConfig } from '@core/graph/cha
 import type { InsertInput } from '@core/graph/chat'
 import { createDebugLog } from '@core/utils/log'
 import { getConversationTitle } from '../utils/title'
+import { MessageEventSend } from '@shared/types/newMessageService'
+import buildHumanMessage from '@core/message/buildHumanMessage'
 
-export async function sendMessage(
-  conversationId: string,
-  text: string,
-  emit: (event: AgentEvent) => void,
-  signal?: AbortSignal,
+interface Props {
+  /** 会话ID */
+  conversationId: string
+  /** 发送的消息 */
+  message: MessageEventSend
+  /** 消息ID,main侧生成 */
+  messageId: string
+  /** 回调函数 */
+  emit: (event: AgentEvent) => void
+  /** 是否中断 */
+  signal?: AbortSignal
   /** 这一步边界上要插入的消息来源；main 传过来，core 不去碰队列本身 */
-  takeInserts?: () => InsertInput[],
-  /** 这条用户消息的 id；main 生成，界面上那条和落库后那条用同一个 */
-  userMessageId?: string
-): Promise<void> {
+  takeInserts?: () => InsertInput[]
+}
+export async function sendMessage({
+  conversationId,
+  message,
+  messageId,
+  emit,
+  signal,
+  takeInserts
+}: Props): Promise<void> {
   /** ====================  新的  ==================== */
   // 模型
   const graph = getChatGraph()
@@ -28,8 +42,8 @@ export async function sendMessage(
   const isAborted = (): boolean => signal?.aborted === true
   // 获取历史消息
   const history = ((await graph.getState(config)).values?.messages ?? []) as BaseMessage[]
-  // 初始化标题
-  getConversationTitle(history.length === 0, conversationId, text, emit)
+  // 初始化标题 TODO:支持MUser类型
+  getConversationTitle(history.length === 0, conversationId, message.content || '', emit)
   // 初始化调试日志
   const debugLog = createDebugLog(conversationId)
   /**
@@ -47,7 +61,7 @@ export async function sendMessage(
           return items
         })
   // 用户输入。这里是「发起」，不带插入标记；插入标记只在真正插进本轮的那条上写
-  const userMessage = new HumanMessage({ content: text, id: userMessageId ?? randomUUID() })
+  const userMessage = buildHumanMessage(message, messageId)
   // 输出内容
   let reply = ''
   // 思考内容

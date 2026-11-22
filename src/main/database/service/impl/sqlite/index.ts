@@ -108,7 +108,7 @@ export function createSqliteRepository(database: Database): DatabaseRepository {
 
       const now = Date.now()
       const id = randomUUID()
-      const title = '新对话'
+      const title = ''
       const sortIndex = nextConversationSortIndex(database, groupId)
 
       database

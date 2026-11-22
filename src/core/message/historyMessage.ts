@@ -1,39 +1,34 @@
 import type { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages'
 import { getChatGraph } from '@core/graph/chat'
 import { debugContentRewrite } from '@main/utils/debug'
-import type { ContentBlock, TurnMessage } from '@shared/types/newMessages'
-import { parseContent, parseReasoning } from './parseStream'
+import type { ContentBlock, MTool, TurnMessage } from '@shared/types/newMessages'
+import { parseContent, parseReasoning } from '../utils/parseStream'
 
-/** 工具块：MTool 没从 newMessages 导出，这里用联合收窄 */
-type ToolBlock = Extract<ContentBlock, { type: 'tool' }>
-
-/**
- * 读一个会话的全部历史消息。
- *
- * 消息只存在 checkpoint 里，所以这里是「取图状态 → 投影成界面要的形状」。
- * 想读任意一步的历史（分叉 / 重新生成），用 `graph.getStateHistory()` 取某个快照再投影。
- */
+/** 读一个会话的全部历史消息 */
 export async function getHistoryMessage(conversationId: string): Promise<TurnMessage[]> {
   const graph = getChatGraph()
+  // 根据会话ID获取最新快照
   const snapshot = await graph.getState({ configurable: { thread_id: conversationId } })
+  // 读取快照消息
   const messages = (snapshot.values?.messages ?? []) as BaseMessage[]
   return parseLangChainMessage(messages)
 }
 
 /**
- * 把 checkpoint 里的消息按「轮」投影。
+ * 将checkpoint的消息转成界面消息
  *
- * 规则：一条**非插入**的用户消息开一轮；插入的用户消息、思考、工具、正文都归进当前轮，
- * 按时间顺序落在 items 里。工具结果不单独成块，按 tool_call_id 填回对应调用。
+ * 规则:一条非插入的用户消息开一轮,插入的用户消息.思考.工具.正文都归进当前轮
+ *
+ * 按顺序落在items里,工具结果不单独成块,按tool_call_id填回对应调用
  */
 function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
+  /** 所有轮消息 */
   const result: TurnMessage[] = []
-  /** 当前轮：插入消息当归当前轮，历史开头没有发起时也要能兜住 */
+  /** 获取当前轮(最新轮) */
   const currentTurn = (): TurnMessage | undefined => result[result.length - 1]
 
   messages.forEach((msg, index) => {
     const id = msg.id ?? `msg-${index}`
-
     /** ====================  用户消息|插入消息  ==================== */
     if (msg.type === 'human') {
       const insertFlag = msg.additional_kwargs?.insertFlag === true
@@ -41,12 +36,11 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
         id,
         type: 'user',
         content: parseContent(msg.content),
-        // 只有插入才带 expandInfo，普通发起不带
+        // 只有插入才带expandInfo,普通发起不带
         ...(insertFlag ? { expandInfo: { insertFlag: true } } : {})
       })
       return
     }
-
     /** ====================  助手消息|思考内容  ==================== */
     if (msg.type === 'ai') {
       const ai = msg as AIMessage
@@ -59,17 +53,17 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           id,
           type: 'assistant',
           content: text,
-          // 没有思考就不带这个字段，别造一个空的
+          // 没有思考就不带这个字段
           ...(reasoning === ''
             ? {}
             : { reasoning: { id, type: 'reasoning', content: reasoning, status: 'done' } }),
           status: 'done'
         })
       } else if (reasoning !== '') {
-        // 有思考、没正文：工具循环那一步，思考单独成块
+        // 有思考,没正文,思考单独成块
         insertTurn({ id, type: 'reasoning', content: reasoning, status: 'done' })
       } else if (toolCalls.length === 0) {
-        // 空响应：既没正文、也没思考、也没工具调用，兜底成错误块，别落一个空气泡
+        // 空响应:既没正文也没思考也没工具调用,兜底成错误块
         insertTurn({
           id,
           type: 'error',
@@ -78,7 +72,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
         })
       }
 
-      /** 工具调用：每个调用一块，等 ToolMessage 回来再补结果 */
+      // 处理ai发起的工具调用,每个发起调用作为一个工具块,工具结果按id回填
       toolCalls.forEach((call, callIndex) => {
         insertTurn({
           id: call.id || `tool-${index}-${callIndex}`,
@@ -94,7 +88,7 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
       return
     }
 
-    /** ====================  工具结果：按 tool_call_id 填回对应的块  ==================== */
+    /** ====================  工具结果:按tool_call_id填回对应的块  ==================== */
     if (msg.type === 'tool') {
       const toolMessage = msg as ToolMessage
       const target = findToolBlock(toolMessage.tool_call_id)
@@ -120,12 +114,9 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
   return result
 
   /**
-   * 找调用 id 对应的工具块。
-   *
-   * 注意匹配的是**工具调用 id**（`tool_call_id`），不是消息自己的 id——
-   * 用消息 id 永远匹配不上，最后会落成「所有结果都填到第一个工具块上」。
+   * 根据ID寻找工具块,用于工具结果回填
    */
-  function findToolBlock(toolCallId: string): ToolBlock | undefined {
+  function findToolBlock(toolCallId: string): MTool | undefined {
     for (let i = result.length - 1; i >= 0; i -= 1) {
       const turn = result[i]
       if (turn === undefined) continue
@@ -137,8 +128,9 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
     return undefined
   }
 
+  /** 轮消息构建 */
   function insertTurn(content: ContentBlock): void {
-    // 第一个消息、或者一条「非插入」的用户消息 → 开新的一轮
+    // 第一个消息或者一条非插入的用户消息->开新的一轮
     if (
       result.length === 0 ||
       (content.type === 'user' && content.expandInfo?.insertFlag !== true)
@@ -156,18 +148,20 @@ function parseLangChainMessage(messages: BaseMessage[]): TurnMessage[] {
           cacheWriteTokens: 0,
           totalTokens: 0
         },
-        // TODO: checkpoint 里没有时间戳，先占位；要真数据就得给消息打 createdAt
+        // TODO: 未来实现
         startTime: 0,
         endTime: 0
       })
     }
-
+    // 获取当前轮
     const turn = currentTurn()
     if (turn === undefined) return
-
+    // 插入用户消息
     if (content.type === 'user' && content.expandInfo?.insertFlag !== true) {
       turn.user = content
-    } else {
+    }
+    // 插入ai消息
+    else {
       turn.items.push(content)
     }
   }
