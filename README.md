@@ -1,34 +1,15 @@
-# ai-life-huanyu
+<div align="center">
 
-An Electron application with React and TypeScript
+# huanyu-ht-ai-life-old
 
-## Recommended IDE Setup
+huanyu-ht-ai-life 的旧版，已归档，不再维护。
 
-- [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+</div>
 
-## Project Setup
+## 关于项目
 
-### Install
+这是幻雨 AI 生活项目的早期版本，Electron + React + TypeScript。后来架构推倒重做，新版在 huanyu-ht-ai-life 仓库继续开发，这个仓库只留作历史参考。
 
-```bash
-$ pnpm install
-```
+## 如何开始
 
-### Development
-
-```bash
-$ pnpm dev
-```
-
-### Build
-
-```bash
-# For windows
-$ pnpm build:win
-
-# For macOS
-$ pnpm build:mac
-
-# For Linux
-$ pnpm build:linux
-```
+只读归档，不需要运行。真要看旧代码：`pnpm install` 后 `pnpm dev`。
