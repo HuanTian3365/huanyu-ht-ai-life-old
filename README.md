@@ -4,7 +4,7 @@
 
 ![Electron](https://img.shields.io/badge/Electron-44-47848F?logo=electron&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black) ![Status](https://img.shields.io/badge/status-archived-lightgrey)
 
-幻雨 AI 生活项目的旧版，已归档停止开发，新版见 huanyu-ht-ai-life。
+幻雨项目的旧版，已归档停止开发，新版见 huanyu-ht-ai-life。
 
 [遗弃原因](WHY.md) · [设计文档](docs/) · [新版仓库](https://github.com/HuanTian3365/huanyu-ht-ai-life)
 
@@ -31,7 +31,7 @@ pnpm dev
 
 ## 项目授权
 
-未声明授权，保留所有权利。仓库公开仅作历史参考，不构成使用、复制、修改或分发的许可。
+MIT License，见 `LICENSE`。
 
 ## 赞助作者
 
